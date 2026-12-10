@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Checkerboard No More: Camera Self-Calibration from Robot Kinematics</title>
+  <meta name="description"
+        content="HECK calibrates a camera to a robot from depth images, joint configurations, and the robot model alone, with networks trained entirely in simulation and no calibration target.">
+  <meta property="og:title" content="Checkerboard No More: Camera Self-Calibration from Robot Kinematics">
+  <meta property="og:description"
+        content="Hand-Eye Calibration from Kinematics (HECK): markerless robot-to-camera calibration from depth, trained entirely in simulation.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="static/images/teaser.png">
+  <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+  <!--
+    Assets: every <img>/<video> with a data-asset attribute is replaced by a labeled
+    placeholder box until its file exists at the given path. ASSETS.md lists them all.
+  -->
+  <div id="content" style="display:block;">
+    <main class="main-content">
+      <div class="sub-hero-text">Checkerboard No More:<br>Camera Self-Calibration from Robot Kinematics</div>
+      <div class="authors">
+        <span class="author-name">Yingjia Zhang</span><sup>*1</sup>,
+        <span class="author-name">Meryl Zhang</span><sup>*2</sup>,
+        <a href="https://www.quantumcookie.xyz/">Yunhao Cao</a><sup>*2</sup>,
+        <a href="https://yuxng.github.io/">Yu Xiang</a><sup>3</sup>,
+        <a href="https://kuanfang.github.io/">Kuan Fang</a><sup>2</sup>
+        <div class="affiliation-list">
+          <span><sup>1</sup>New York University</span>
+          <span><sup>2</sup>Cornell University</span>
+          <span><sup>3</sup>The University of Texas at Dallas</span>
+        </div>
+        <div class="author-notes"><sup>*</sup>Equal contribution, correspondence to <a href="mailto:yz10442@nyu.edu">yz10442@nyu.edu</a></div>
+      </div>
+
+      <div class="quick-links">
+        <a class="quick-btn" href="https://arxiv.org/pdf/2611.41721" target="_blank">
+          <img class="quick-icon-img" src="static/icons/pdf.svg" alt="" aria-hidden="true">
+          <span>Paper</span>
+        </a>
+        <a class="quick-btn" href="#video" id="video-link">
+          <img class="quick-icon-img" src="static/icons/video.svg" alt="" aria-hidden="true">
+          <span>Video</span>
+        </a>
+        <!-- TODO: link the code repository once it is public; then drop quick-btn-disabled and the soon label. -->
+        <a class="quick-btn quick-btn-disabled" href="#" title="Coming soon" aria-disabled="true">
+          <img class="quick-icon-img" src="static/icons/code.svg" alt="" aria-hidden="true">
+          <span class="quick-label-stack"><span>Code</span><span class="soon-label">coming soon</span></span>
+        </a>
+        <a class="quick-btn" href="#citation">
+          <img class="quick-icon-img" src="static/icons/bibtex.svg" alt="" aria-hidden="true">
+          <span>BibTeX</span>
+        </a>
+      </div>
+
+      <!-- Teaser (lead visual): plays once at 1x when scrolled into view, then swaps to the static teaser image (main.js). -->
+      <figure>
+        <video id="teaser-video" muted playsinline preload="auto"
+               data-asset="Teaser video (about 10-20 s, muted, 16:9): a fixed camera watches the arm move through ordinary configurations, while the rendered robot model under the current estimate snaps onto the observed depth points. When it ends the page shows static/images/teaser.png (Fig. 1 of the paper)."
+               data-aspect="16 / 9">
+          <source src="static/videos/teaser.mp4" type="video/mp4">
+        </video>
+        <img id="teaser-image" src="static/images/teaser.png" style="display:none;"
+             data-asset="Fig. 1 of the paper (figures/heck_fig1.pdf) exported as PNG, about 2000 px wide."
+             data-aspect="680 / 440"
+             alt="HECK estimates the transform between a fixed camera and the robot base from depth images, joint configurations, and the robot model.">
+        <p class="figure-caption">
+          <b>Hand-eye calibration from kinematics.</b> HECK estimates the rigid transform between a fixed camera
+          and the robot base using only depth images, joint configurations, and the robot model. No calibration
+          target or real training data is needed.
+        </p>
+      </figure>
+
+      <!-- Abstract -->
+      <div class="tagline" id="abstract">Abstract</div>
+      <div class="section" style="max-width:760px; margin-left:auto; margin-right:auto;">
+        <p>
+          Robot-to-camera calibration is a prerequisite for relating what a robot sees to how it acts in 3D, yet it
+          still largely relies on a manual checkerboard procedure that cannot be applied to recorded data. We
+          present Hand-Eye Calibration from Kinematics (HECK), a calibration method that requires only depth
+          images, joint configurations, and the robot model. HECK renders the robot model under candidate
+          transforms and compares the result with the observed depth using networks trained entirely in
+          simulation. Because the transform stays fixed while the shape of the robot changes with every
+          configuration, HECK verifies the candidates across the configurations that the robot visits, and a
+          policy trained with reinforcement learning selects informative configurations when live robot control
+          is available. Without any real training data, HECK attains a median error below 2&nbsp;cm on three
+          real-world settings with different depth sensors and outperforms RGB-based estimators. On a real robot,
+          under the same observation budget, it brings 76% of 25 camera placements below 2&nbsp;cm of error,
+          compared with 40% for a checkerboard routine.
+        </p>
+      </div>
+
+      <!-- ================= METHOD ================= -->
+      <div class="tagline" id="method">The Robot Is Its Own Calibration Target</div>
+      <div class="section">
+        <p>
+          A checkerboard enables calibration because its geometry is known, so points observed by the camera can
+          be matched to points with known positions. The kinematic model and the measured joint configurations
+          provide the same information for the robot, determining every surface point relative to its base.
+          Calibration therefore reduces to matching this modeled surface to the surface the camera observes.
+        </p>
+
+        <figure>
+          <img src="static/images/pipeline.png"
+               data-asset="Fig. 2 of the paper (figures/Pipeline v5 (double-column, 1360x342).pdf) exported as PNG, about 2400 px wide."
+               data-aspect="1360 / 342"
+               alt="Overview of HECK: refiner and scorer per candidate, verification across configurations, and a learned policy that selects the next configuration.">
+          <p class="figure-caption">
+            <b>Overview of HECK.</b> <i>Left</i>: the refiner corrects each candidate transform and the scorer
+            rates its agreement with the observation. <i>Middle</i>: candidates are verified across all visited
+            configurations and the highest-scoring one becomes the estimate. <i>Right</i>: a learned policy
+            selects the next configuration to resolve remaining ambiguity.
+          </p>
+        </figure>
+
+        <ul>
+          <li>
+            <b>Depth matching learned entirely in simulation.</b> Depth images capture geometry directly, so
+            matching the modeled and the observed robot involves no appearance. A refiner network corrects each
+            candidate transform and a scorer network rates it. Trained once per embodiment on data synthesized from
+            the robot model, they deploy on real sensors without adaptation.
+          </li>
+          <li>
+            <b>Verification across configurations.</b> The robot-to-camera transform is fixed while the shape of
+            the articulated robot changes with every configuration. A single partial view may admit several
+            transforms, but an incorrect one is unlikely to stay consistent as the robot moves. HECK keeps a set of
+            candidates, verifies them on every configuration visited so far, and updates its estimate after every
+            frame, during deployment or on recorded episodes.
+          </li>
+          <li>
+            <b>Learned configuration selection.</b> When live robot control is available, a policy trained with
+            reinforcement learning in simulation chooses the configurations that resolve the remaining ambiguity
+            with the fewest frames.
+          </li>
+        </ul>
+      </div>
+
+      <div class="video-gallery-section">
+        <div class="video-row">
+          <div class="video-item">
+            <video class="gallery-video" muted playsinline loop preload="metadata"
+                   data-asset="Explainer animation of cross-configuration verification: several candidate transforms fit the first view, and the wrong ones drift off the observed points as the arm moves, leaving one."
+                   data-aspect="16 / 9">
+              <source src="static/videos/verification.mp4" type="video/mp4">
+            </video>
+            <p class="item-caption"><b>Verification across configurations.</b> Candidates that fit one view but not the next are discarded as the robot moves.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= OFFLINE CALIBRATION ================= -->
+      <div class="tagline" id="offline">Calibrating Recorded Data</div>
+      <div class="section">
+        <p>
+          We calibrate recorded views from three real-world settings that span stereo (DROID-100),
+          active-stereo (RoboKeyGen), and time-of-flight (In-House) depth sensors, all with the same
+          simulation-trained checkpoint. HECK attains a median ADD below 2&nbsp;cm and the highest AUC in all
+          three settings. On the cluttered and often truncated DROID-100 views, it brings 92 of 100 views below
+          10&nbsp;cm, versus 70 for the strongest RGB-based baseline.
+        </p>
+      </div>
+      <figure class="result-table-wrap result-table-wide">
+        <table class="result-table">
+          <thead>
+            <tr><th rowspan="2">Method</th><th rowspan="2">Input</th><th colspan="2">DROID-100</th><th colspan="2">RoboKeyGen</th><th colspan="2">In-House</th></tr>
+            <tr><th>ADD&nbsp;&darr;</th><th>AUC&nbsp;&uarr;</th><th>ADD&nbsp;&darr;</th><th>AUC&nbsp;&uarr;</th><th>ADD&nbsp;&darr;</th><th>AUC&nbsp;&uarr;</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>DREAM (ResNet-H)</td><td>RGB</td><td>5.23</td><td>14.2</td><td>2.25</td><td>76.7</td><td>2.46</td><td>50.7</td></tr>
+            <tr><td>RoboPose</td><td>RGB + joints</td><td>44.3</td><td>6.5</td><td>4.8</td><td>51.4</td><td>6.35</td><td>39.3</td></tr>
+            <tr><td>CtRNet-X</td><td>RGB</td><td>4.04</td><td>41.1</td><td>3.21</td><td>60.4</td><td>2.53</td><td>68.3</td></tr>
+            <tr><td>Kalib</td><td>RGB + joints</td><td>115.9</td><td>12.8</td><td>150.0</td><td>10.6</td><td>5.99</td><td>36.2</td></tr>
+            <tr><td>Global Optimization</td><td>depth + joints</td><td>2.14</td><td>55.0</td><td>1.92</td><td>47.2</td><td>51.2</td><td>20.9</td></tr>
+            <tr class="is-ours"><td>HECK (Ours)</td><td>depth + joints</td><td>1.74</td><td>71.7</td><td>1.50</td><td>84.9</td><td>1.82</td><td>77.4</td></tr>
+          </tbody>
+        </table>
+        <p class="figure-caption">
+          Median ADD (cm) and AUC@10&nbsp;cm (%) on three real-world settings. A missing output counts as a failure.
+          The paper also reports two more DREAM variants.
+        </p>
+      </figure>
+
+      <div class="video-gallery-section" id="gallery-section-offline">
+        <div class="video-grid">
+          <div class="video-item">
+            <video class="gallery-video" muted playsinline loop preload="metadata"
+                   data-asset="DROID-100 example: the robot model under the running estimate (beige) overlaid on the observed point cloud (purple), refining over the frames of one episode. Square or 4:3 works."
+                   data-aspect="4 / 3">
+              <source src="static/videos/offline/droid.mp4" type="video/mp4">
+            </video>
+            <p class="item-caption"><b>DROID-100.</b> Stereo depth, cluttered scenes</p>
+          </div>
+          <div class="video-item">
+            <video class="gallery-video" muted playsinline loop preload="metadata"
+                   data-asset="RoboKeyGen example: same overlay style as the DROID-100 video."
+                   data-aspect="4 / 3">
+              <source src="static/videos/offline/robokeygen.mp4" type="video/mp4">
+            </video>
+            <p class="item-caption"><b>RoboKeyGen.</b> Active-stereo depth</p>
+          </div>
+          <div class="video-item">
+            <video class="gallery-video" muted playsinline loop preload="metadata"
+                   data-asset="In-House example: same overlay style as the DROID-100 video."
+                   data-aspect="4 / 3">
+              <source src="static/videos/offline/inhouse.mp4" type="video/mp4">
+            </video>
+            <p class="item-caption"><b>In-House.</b> Time-of-flight depth</p>
+          </div>
+        </div>
+      </div>
+
+      <figure>
+        <img src="static/images/qualitative.png"
+             data-asset="Qualitative results figure of the paper (Fig. 3, figures/qualitative9.pdf or the latest Figure 3 qualitative PDF) exported as PNG."
+             data-aspect="680 / 409"
+             alt="Qualitative results on DROID-100, RoboKeyGen, and In-House: the robot model under the estimated transform overlaid on the observed points.">
+        <p class="figure-caption">
+          <b>Qualitative results.</b> A single simulation-trained checkpoint transfers across DROID-100,
+          RoboKeyGen, and In-House without adaptation. The robot model under the estimated transform (beige) is
+          overlaid on the observed points (purple).
+        </p>
+      </figure>
+
+      <!-- ================= ONLINE CALIBRATION ================= -->
+      <div class="tagline" id="online">Online Calibration on a Real Robot</div>
+      <div class="section">
+        <p>
+          With live control of the arm, HECK chooses where to move it next. We test a simulation-trained policy
+          on a Franka arm under 25 ZED&nbsp;2i camera placements. Each method starts from the same configuration
+          and takes 8 calibration steps, each moving the arm and adding a frame. <i>Structured motion</i> uses the
+          same estimator on a scripted circular trajectory, and <i>Checkerboard</i> uses a ChArUco routine with
+          the same number of steps.
+        </p>
+      </div>
+      <div class="result-summary-row">
+        <div class="usecase-video video-item">
+          <video class="gallery-video usecase-demo" muted playsinline loop preload="metadata"
+                 data-asset="Real-robot online calibration: the Franka moves to the configurations chosen by the learned policy, with an inset of the estimate converging on the depth points over the 8 steps."
+                 data-aspect="16 / 9">
+            <source src="static/videos/online/policy.mp4" type="video/mp4">
+          </video>
+        </div>
+        <figure class="result-table-wrap">
+          <table class="result-table">
+            <thead>
+              <tr><th>Method</th><th>ADD&nbsp;&darr;</th><th>AUC&nbsp;&uarr;</th><th>&lt;2&nbsp;cm&nbsp;&uarr;</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Checkerboard</td><td>2.34</td><td>61.3</td><td>40</td></tr>
+              <tr><td>Structured motion</td><td>1.79</td><td>59.9</td><td>60</td></tr>
+              <tr class="is-ours"><td>HECK (Ours)</td><td>1.49</td><td>77.9</td><td>76</td></tr>
+            </tbody>
+          </table>
+          <p class="figure-caption">
+            Results over 25 camera placements after 8 steps: median ADD (cm), AUC@10&nbsp;cm (%), and the
+            fraction of placements below 2&nbsp;cm (%).
+          </p>
+        </figure>
+      </div>
+
+      <div class="video-gallery-section" id="gallery-section-online">
+        <div class="video-grid">
+          <div class="video-item">
+            <video class="gallery-video" muted playsinline loop preload="metadata"
+                   data-asset="One camera placement, learned policy: robot motion over the 8 steps (same placement in all three videos of this row, synced if possible)."
+                   data-aspect="16 / 9">
+              <source src="static/videos/online/ours.mp4" type="video/mp4">
+            </video>
+            <p class="item-caption"><b>HECK policy.</b> Selects informative configurations</p>
+          </div>
+          <div class="video-item">
+            <video class="gallery-video" muted playsinline loop preload="metadata"
+                   data-asset="Same camera placement, structured motion: the scripted circular trajectory over the 8 steps."
+                   data-aspect="16 / 9">
+              <source src="static/videos/online/structured.mp4" type="video/mp4">
+            </video>
+            <p class="item-caption"><b>Structured motion.</b> Scripted circular trajectory</p>
+          </div>
+          <div class="video-item">
+            <video class="gallery-video" muted playsinline loop preload="metadata"
+                   data-asset="Same camera placement, checkerboard: the ChArUco routine over the 8 steps."
+                   data-aspect="16 / 9">
+              <source src="static/videos/online/checkerboard.mp4" type="video/mp4">
+            </video>
+            <p class="item-caption"><b>Checkerboard.</b> ChArUco routine, same number of steps</p>
+          </div>
+        </div>
+      </div>
+
+      <figure class="figure-chart">
+        <img src="static/images/online_steps.png" style="background:#fff;"
+             data-asset="Median ADD over calibration steps on the real robot (the paper's online-calibration plot, figures/active_real_v3.pdf or its latest version) exported as PNG."
+             data-aspect="408 / 282"
+             alt="Median ADD over calibration steps for the learned policy, structured motion, and checkerboard.">
+        <p class="figure-caption">
+          <b>Online calibration over steps.</b> Median ADD over 25 camera placements on a real Franka arm. The
+          learned policy converges faster than structured motion and checkerboard.
+        </p>
+      </figure>
+
+      <!-- ================= ANALYSIS ================= -->
+      <div class="tagline" id="analysis">Analysis</div>
+      <div class="section">
+        <p>
+          <b>Robot motion resolves ambiguity.</b> Repeating the first frame eight times through the same update
+          procedure gives AUCs of 52.6% on DROID-100 and 46.5% on RoboKeyGen. Eight distinct configurations reach
+          60.1% and 70.1%. With identical initial candidates and computation, the gain comes from the changing
+          geometry of the robot alone.
+        </p>
+      </div>
+      <figure class="figure-narrow">
+        <img src="static/images/ablation.png" style="background:#fff;"
+             data-asset="Ablation and test-time scaling figure of the paper (figures/Ablation and scaling (single-column, 680x291).pdf) exported as PNG."
+             data-aspect="680 / 291"
+             alt="Ablation study and test-time scaling: AUC of the final estimate for each variant and for growing numbers of initial candidates.">
+        <p class="figure-caption">
+          <b>Ablation study and test-time scaling.</b> AUC@10&nbsp;cm of the final estimate from 8 frames, before
+          ICP refinement. <i>Left</i>: each variant replaces one component of HECK; both motion-based
+          initialization and complementary scoring contribute. <i>Right</i>: performance scales with the number
+          of initial candidates.
+        </p>
+      </figure>
+
+      <!-- ================= VIDEO SUMMARY ================= -->
+      <div class="tagline" id="video">Video Summary</div>
+      <div class="main-video-container">
+        <video id="summary-video" controls playsinline preload="metadata"
+               data-asset="Narrated or captioned summary video (2-4 min, 16:9, H.264 MP4 under about 100 MB)."
+               data-aspect="16 / 9">
+          <source src="static/videos/summary.mp4" type="video/mp4">
+        </video>
+      </div>
+
+      <!-- ================= ACKNOWLEDGEMENT ================= -->
+      <!-- TODO: add acknowledgements (funding, compute, people) or delete this section.
+      <div class="tagline" id="acknowledgement">Acknowledgement</div>
+      <div class="section">
+        <p></p>
+      </div>
+      -->
+
+      <!-- ================= CITATION ================= -->
+      <div class="tagline" id="citation">BibTeX</div>
+      <div class="bibtex-code">
+        <button id="copy-bibtex" class="copy-btn" type="button">Copy</button>
+        <pre><code id="bibtex-text">@article{zhang2026checkerboard,
+  title={Checkerboard No More: Camera Self-Calibration from Robot Kinematics},
+  author={Yingjia Zhang and Meryl Zhang and Yunhao Cao and Yu Xiang and Kuan Fang},
+  journal={arXiv preprint arXiv:2611.41721},
+  year={2026},
+}</code></pre>
+      </div>
+
+    </main>
+    <footer class="footer">
+      By authors of HECK. Website template adapted from
+      <a href="https://uma-manipulation.github.io/" target="_blank">UMA</a>,
+      <a href="https://www.videomimic.net/" target="_blank">VideoMimic</a>,
+      <a href="https://transic-robot.github.io/" target="_blank">TRANSIC</a>, and
+      <a href="https://relic-locoman.github.io/" target="_blank">ReLIC</a>.
+    </footer>
+  </div>
+  <script src="static/js/main.js"></script>
+</body>
+</html>
