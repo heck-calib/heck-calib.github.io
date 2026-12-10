@@ -1,0 +1,13 @@
+{
+  "pose_01": ["The arm did not move on HECK steps 7–8 or Structured motion step 5; those readings were kept. Ground-truth calibration used the board-facing wrist angle because the board was too oblique at the usual starting position."],
+  "pose_13": ["The best angle for seeing the board was 3.05 cm beyond the robot’s reach for the Checkerboard trajectory, exceeding the 2 cm tolerance. The reachable wrist angle yielded no usable board views."],
+  "pose_14": ["HECK stopped short at the robot’s 1 m wrist-height limit on steps 4–6, by up to 15 cm, with no reported collision. Structured motion completed its moves, but its estimates were metres from ground truth."],
+  "pose_15": ["Starting here, Checkerboard used the closest reachable waypoints rather than requiring each waypoint to be within 2 cm of the target."],
+  "pose_16": ["HECK stopped short at the robot’s 1 m wrist-height limit on steps 6–7."],
+  "pose_17": ["HECK stopped short on steps 7–8 despite retries; at step 8 the target exceeded the robot’s 1 m wrist-height limit. The camera was tilted about 30°; HECK recovered after step 4, while Structured motion did not converge."],
+  "pose_18": ["HECK and Structured motion produced estimates metres from ground truth; the whiteboard directly behind the gripper made it hard to distinguish the moving robot from depth noise. The camera stayed stable, and Checkerboard and ground truth agreed with the recorded depth."],
+  "pose_19": ["HECK and Structured motion produced estimates metres from ground truth despite reaching their targets closely; as in placement 18, the whiteboard behind the gripper made it hard to distinguish motion from depth noise. The Checkerboard estimate helped aim the ground-truth calibration."],
+  "pose_21": ["HECK stopped short at the robot’s 1 m wrist-height limit on step 4."],
+  "pose_24": ["HECK’s elbow sagged slightly at step 5, and the robot’s 1 m wrist-height limit stopped it short at step 8. The camera was tilted about 20° and the arm was small in the image; HECK recovered by step 7, while Structured motion did not converge."],
+  "pose_25": ["HECK’s targets for steps 6–7 exceeded the robot’s 1 m wrist-height limit, and the arm stopped short despite retries. HECK’s estimates stabilized early; Structured motion briefly reached a similar estimate and then diverged."]
+}

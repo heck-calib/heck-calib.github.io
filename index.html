@@ -11,7 +11,12 @@
         content="Hand-Eye Calibration from Kinematics (HECK): markerless robot-to-camera calibration from depth, trained entirely in simulation.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="static/images/teaser.png">
-  <link rel="stylesheet" href="static/css/style.css?v=20261210175522">
+  <link rel="stylesheet" href="static/css/style.css?v=20261210181131">
+  <link rel="stylesheet" href="static/scene/scene.css">
+  <script type="importmap">
+    {"imports":{"three":"./static/scene/vendor/build/three.module.min.js"}}
+  </script>
+  <script defer src="static/scene/lazy.js"></script>
 </head>
 <body>
   <!--
@@ -54,15 +59,15 @@
       <!--
         COLLABORATOR TODO: animate Fig. 1 with Claude.
         Paste tools/claude-prompts/animate-teaser.md into Claude Code, run from this repo.
-        It writes static/videos/teaser.mp4. The video plays once when scrolled into view and then
-        holds on static/images/teaser.png; while the video is missing, the PNG shows directly.
+        It writes static/videos/teaser.mp4, which loops forever while on screen; while the video
+        is missing, static/images/teaser.png shows instead.
       -->
-      <figure class="play-once-figure">
-        <video class="play-once-video" muted playsinline preload="auto" data-optional
+      <figure class="loop-figure">
+        <video class="loop-video" muted playsinline preload="auto" data-optional
                data-asset="Optional animated Fig. 1 (see tools/claude-prompts/animate-teaser.md).">
           <source src="static/videos/teaser.mp4" type="video/mp4">
         </video>
-        <img class="play-once-image" src="static/images/teaser.png" style="display:none;"
+        <img class="loop-fallback" src="static/images/teaser.png" style="display:none;"
              data-asset="Fig. 1 of the paper (figures/heck_fig1.pdf) exported as PNG, about 2000 px wide."
              data-aspect="680 / 440"
              alt="HECK estimates the transform between a fixed camera and the robot base from depth images, joint configurations, and the robot model.">
@@ -88,65 +93,143 @@
       </div>
 
       <!-- ================= METHOD ================= -->
-      <div class="tagline" id="method">The Robot Is Its Own Calibration Target</div>
-      <div class="section">
-        <p>
-          A checkerboard enables calibration because its geometry is known, so points observed by the camera can
-          be matched to points with known positions. The kinematic model and the measured joint configurations
-          provide the same information for the robot, determining every surface point relative to its base.
-          Calibration therefore reduces to matching this modeled surface to the surface the camera observes.
-        </p>
-
-
-        <ul>
-          <li>
-            <b>Depth matching learned entirely in simulation.</b> Depth images capture geometry directly, so
-            matching the modeled and the observed robot involves no appearance. A refiner network corrects each
-            candidate transform and a scorer network rates it. Trained once per embodiment on data synthesized from
-            the robot model, they deploy on real sensors without adaptation.
-          </li>
-          <li>
-            <b>Verification across configurations.</b> The robot-to-camera transform is fixed while the shape of
-            the articulated robot changes with every configuration. A single partial view may admit several
-            transforms, but an incorrect one is unlikely to stay consistent as the robot moves. HECK keeps a set of
-            candidates, verifies them on every configuration visited so far, and updates its estimate after every
-            frame, during deployment or on recorded episodes.
-          </li>
-          <li>
-            <b>Learned configuration selection.</b> When live robot control is available, a policy trained with
-            reinforcement learning in simulation chooses the configurations that resolve the remaining ambiguity
-            with the fewest frames.
-          </li>
-        </ul>
-
-        <!--
-          COLLABORATOR TODO: animate Fig. 2 with Claude.
-          Paste tools/claude-prompts/animate-fig2.md into Claude Code, run from this repo.
-          It writes static/videos/pipeline.mp4, which plays once and then holds on pipeline.png.
-        -->
-        <figure class="play-once-figure">
-          <video class="play-once-video" muted playsinline preload="auto" data-optional
-                 data-asset="Optional animated Fig. 2 (see tools/claude-prompts/animate-fig2.md).">
-            <source src="static/videos/pipeline.mp4" type="video/mp4">
-          </video>
-          <img class="play-once-image" src="static/images/pipeline.png" style="display:none;"
-               data-asset="Fig. 2 of the paper (figures/Pipeline v5 (double-column, 1360x342).pdf) exported as PNG, about 2400 px wide."
-               data-aspect="1360 / 342"
-               alt="Overview of HECK: refiner and scorer per candidate, verification across configurations, and a learned policy that selects the next configuration.">
-        </figure>
-      </div>
-
-      <div class="video-gallery-section">
-        <div class="video-row">
-          <div class="video-item">
-            <video class="gallery-video" muted playsinline loop preload="metadata"
-                   data-asset="Explainer animation of cross-configuration verification: several candidate transforms fit the first view, and the wrong ones drift off the observed points as the arm moves, leaving one."
-                   data-aspect="16 / 9">
-              <source src="static/videos/verification.mp4" type="video/mp4">
+      <section id="method" aria-labelledby="method-title">
+        <h2 class="tagline" id="method-title">The Robot Is Its Own Calibration Target</h2>
+        <div class="section">
+          <p>Measured joints and a kinematic model tell HECK where the robot’s surfaces are relative to its base.
+            HECK finds the transform that best aligns those surfaces with the camera’s depth observations as the
+            robot moves. The clips below follow a replay of one real robot episode.</p>
+          <!--
+            COLLABORATOR TODO: animate Fig. 2 with Claude.
+            Paste tools/claude-prompts/animate-fig2.md into Claude Code, run from this repo.
+            It writes static/videos/pipeline.mp4; until then, the page shows pipeline.png.
+          -->
+          <figure class="loop-figure">
+            <video class="loop-video" muted playsinline preload="auto" data-optional
+                   data-asset="Optional animated Fig. 2 (see tools/claude-prompts/animate-fig2.md).">
+              <source src="static/videos/pipeline.mp4" type="video/mp4">
             </video>
+            <img class="loop-fallback" src="static/images/pipeline.png" style="display:none;"
+                 data-asset="Fig. 2 of the paper (figures/Pipeline v5 (double-column, 1360x342).pdf) exported as PNG, about 2400 px wide."
+                 data-aspect="1360 / 342"
+                 alt="Overview of HECK: refiner and scorer per candidate, verification across configurations, and a learned policy that selects the next configuration.">
+          </figure>
+
+          <section aria-labelledby="method-motion">
+            <h3 id="method-motion">1. Find the robot from depth changes</h3>
+            <p>With the camera and background fixed, HECK compares the first three depth frames to find where the
+              robot moved. It back-projects the center of that region using its depth to seed the search in 3D.</p>
+            <figure class="loop-figure">
+              <video class="loop-video" autoplay muted playsinline loop preload="metadata"
+                     poster="static/videos/method/motion.jpg"
+                     aria-label="Three recorded depth frames, their moving-region mask, and its center in 3D."
+                     data-asset="Three recorded depth frames, their moving-region mask, and its center in 3D.">
+                <source src="static/videos/method/motion.mp4" type="video/mp4">
+              </video>
+            </figure>
+          </section>
+
+          <section aria-labelledby="method-candidates">
+            <h3 id="method-candidates">2. Generate candidate transforms</h3>
+            <p>Motion locates the robot but leaves its orientation ambiguous. HECK samples viewing directions and
+              in-plane rotations, then merges duplicates. For each orientation, it starts at the 3D motion center
+              and tries two translations: one fitted to the motion region and one with Gaussian noise (5&nbsp;cm standard deviation).</p>
+            <figure class="loop-figure">
+              <video class="loop-video" autoplay muted playsinline loop preload="metadata"
+                     poster="static/videos/method/candidates.jpg"
+                     aria-label="The viewing-direction grid and in-plane rotations, followed by candidate robots placed over the observed depth points."
+                     data-asset="The viewing-direction grid and in-plane rotations, followed by candidate robots placed over the observed depth points.">
+                <source src="static/videos/method/candidates.mp4" type="video/mp4">
+              </video>
+            </figure>
+          </section>
+
+          <section aria-labelledby="method-refine">
+            <h3 id="method-refine">3. Refine candidates on one frame</h3>
+            <p>For each candidate, HECK renders the robot at the measured joint configuration, crops the rendered
+              and observed depth, and back-projects both into point clouds. A refiner trained on simulated depth
+              predicts a correction; HECK re-renders and repeats, then keeps the highest-scoring candidates.</p>
+            <figure class="loop-figure">
+              <video class="loop-video" autoplay muted playsinline loop preload="metadata"
+                     poster="static/videos/method/refine.jpg"
+                     aria-label="Rendered and observed depth are cropped and converted to point clouds, the refiner aligns them, and lower-ranked candidates fade out."
+                     data-asset="Rendered and observed depth are cropped and converted to point clouds, the refiner aligns them, and lower-ranked candidates fade out.">
+                <source src="static/videos/method/refine.mp4" type="video/mp4">
+              </video>
+            </figure>
+          </section>
+
+          <section aria-labelledby="method-score">
+            <h3 id="method-score">4. Verify across configurations</h3>
+            <p>HECK holds each transform fixed while scoring it on other joint configurations. It normalizes
+              geometric depth agreement and learned scores per frame, takes the median across frames for each
+              score type, and averages their normalized ranks to choose the best-supported transform.</p>
+            <figure class="loop-figure">
+              <video class="loop-video" autoplay muted playsinline loop preload="metadata"
+                     poster="static/videos/method/score.jpg"
+                     aria-label="Two fixed transforms are compared with depth residuals across multiple configurations, then ranked using geometric and learned scores."
+                     data-asset="Two fixed transforms are compared with depth residuals across multiple configurations, then ranked using geometric and learned scores.">
+                <source src="static/videos/method/score.mp4" type="video/mp4">
+              </video>
+            </figure>
+          </section>
+        </div>
+      </section>
+
+      <!-- ================= INTERACTIVE CALIBRATION ================= -->
+      <section id="calibration" class="calibration" aria-labelledby="calibration-title"
+               data-stream="static/scene/streams/example.json" data-index="static/scene/streams/real/index.json">
+        <h2 class="tagline" id="calibration-title">Watch the Calibration</h2>
+        <div class="section">
+          <p>As the robot moves, each method refines the pose of the fixed ZED&nbsp;2i camera.
+            Purple depth points are placed using that estimate: the closer they align with the beige robot model,
+            the lower the average distance (ADD).</p>
+        </div>
+        <div class="cal-panel" role="group" aria-label="Calibration playback">
+          <div class="cal-toolbar cal-placement" data-cal="placement-panel" hidden>
+            <label>Camera placement <select data-cal="placement" aria-label="Camera placement"></select></label>
+            <details class="cal-provenance" data-cal="provenance" hidden>
+              <summary>Recording notes</summary>
+              <div data-cal="notes"></div>
+            </details>
+          </div>
+          <div class="cal-toolbar">
+            <div class="cal-methods" role="group" aria-label="Calibration method">
+              <button type="button" data-method="checkerboard" aria-pressed="false" disabled>Checkerboard</button>
+              <button type="button" data-method="structured" aria-pressed="false" disabled>Structured motion</button>
+              <button type="button" data-method="heck" aria-pressed="false" disabled>HECK</button>
+            </div>
+            <span class="cal-badge" data-cal="synthetic" hidden>Synthetic example data</span>
+          </div>
+          <div class="cal-stage" data-cal="stage">
+            <img class="cal-poster" data-cal="poster" src="static/scene/poster.webp" loading="lazy" decoding="async"
+                 alt="A beige DROID robot arm and a fixed stereo camera on a workbench in a lab.">
+            <img class="cal-rgb" data-cal="rgb" alt="Recorded view from the fixed camera" hidden>
+            <p class="cal-loading" data-cal="loading" role="status">Loading interactive scene…</p>
+            <div class="cal-add" data-cal="add-panel" hidden>
+              <span data-cal="add-label" title="Average distance between the robot model at the estimated and true camera poses">ADD</span>
+              <strong data-cal="add">—</strong>
+            </div>
+            <span class="cal-fixed" data-cal="camera-label" hidden>Fixed camera</span>
+          </div>
+          <div class="cal-controls">
+            <button type="button" data-cal="play" disabled>Play</button>
+            <div class="cal-scrub">
+              <label for="cal-step" data-cal="step-label">Step —</label>
+              <input id="cal-step" type="range" min="0" max="1" value="0" disabled>
+            </div>
+            <label class="cal-speed" data-cal="speed-wrap" hidden>Speed
+              <select data-cal="speed" aria-label="Playback speed">
+                <option value="0.5">0.5×</option><option value="1" selected>1×</option>
+                <option value="2">2×</option><option value="4">4×</option>
+              </select>
+            </label>
+            <button type="button" data-cal="view" aria-pressed="false" disabled>Orbit view</button>
+            <button type="button" data-cal="backdrop" aria-pressed="false" hidden>Real image</button>
           </div>
         </div>
-      </div>
+        <noscript><p>Enable JavaScript to play the interactive scene.</p></noscript>
+      </section>
 
       <!-- ================= COMPARISON ON A REAL ROBOT ================= -->
       <div class="tagline" id="comparison">Checkerboard vs. HECK on a Real Robot</div>
@@ -235,12 +318,7 @@
         </div>
       </div>
 
-      <figure class="figure-chart">
-        <img src="static/images/online_steps.png" style="background:#fff;"
-             data-asset="Median ADD over calibration steps on the real robot (figures/Online calibration, real robot (0.55-column, 408x282).pdf) exported as PNG."
-             data-aspect="408 / 282"
-             alt="Median ADD over calibration steps for the learned policy, structured motion, and checkerboard.">
-      </figure>
+      <div class="chart chart-narrow" data-chart="online-steps"></div>
 
       <!-- ================= OFFLINE CALIBRATION ================= -->
       <div class="tagline" id="offline">Calibrating Recorded Data</div>
@@ -255,8 +333,7 @@
         <p>
           The table reports median ADD (cm) and AUC@10&nbsp;cm (%); a missing output counts as a failure, and the
           paper reports two more DREAM variants. In the videos below, the robot mask under the HECK estimate is drawn on every frame of the
-          camera stream. In the figure after them, the robot model under the estimated transform (beige) is
-          overlaid on the observed points (purple).
+          camera stream.
         </p>
       </div>
       <figure class="result-table-wrap result-table-wide">
@@ -305,12 +382,6 @@
         </div>
       </div>
 
-      <figure>
-        <img src="static/images/qualitative.png"
-             data-asset="Qualitative results figure of the paper (Fig. 3, figures/Figure 3 qualitative 2 (single-column, 680x409).pdf) exported as PNG."
-             data-aspect="680 / 409"
-             alt="Qualitative results on DROID-100, RoboKeyGen, and In-House: the robot model under the estimated transform overlaid on the observed points.">
-      </figure>
 
       <!--
         COLLABORATOR TODO: random DROID episodes, stock calibration vs. HECK.
@@ -342,12 +413,12 @@
           RoboKeyGen, before ICP refinement), and accuracy grows with the number of initial candidates (right).
         </p>
       </div>
-      <figure class="figure-narrow">
-        <img src="static/images/ablation.png" style="background:#fff;"
-             data-asset="Ablation and test-time scaling figure of the paper (figures/Ablation and scaling (single-column, 680x291).pdf) exported as PNG."
-             data-aspect="680 / 291"
-             alt="Ablation study and test-time scaling: AUC of the final estimate for each variant and for growing numbers of initial candidates.">
-      </figure>
+      <!-- COLLABORATOR TODO: the paper's ablation figure has error bars and a RoboKeyGen curve that
+           static/data/charts.json does not have exactly; see the TODOs there. -->
+      <div class="chart-row">
+        <div class="chart" data-chart="ablation"></div>
+        <div class="chart" data-chart="scaling"></div>
+      </div>
 
       <!-- ================= ACKNOWLEDGEMENT ================= -->
       <!-- TODO: add acknowledgements (funding, compute, people) or delete this section.
@@ -376,8 +447,12 @@
       <a href="https://www.videomimic.net/" target="_blank">VideoMimic</a>,
       <a href="https://transic-robot.github.io/" target="_blank">TRANSIC</a>, and
       <a href="https://relic-locoman.github.io/" target="_blank">ReLIC</a>.
+      <p class="cal-credits">Calibration scene: Franka FR3 and Robotiq 2F-85 via MuJoCo Menagerie;
+        wrist hardware by UniEnv; wood texture by Poly Haven; schematic lab, cart and table.
+        <a href="static/scene/CREDITS.md">Asset credits and licenses</a></p>
     </footer>
   </div>
-  <script src="static/js/main.js?v=20261210175522"></script>
+  <script src="static/js/charts.js?v=20261210181131"></script>
+  <script src="static/js/main.js?v=20261210180139"></script>
 </body>
 </html>

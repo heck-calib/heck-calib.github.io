@@ -58,32 +58,24 @@ function initGalleryVideos() {
   });
 }
 
-// Animated figures (teaser, Fig. 2): the video plays once at 1x when scrolled into view, then the
-// figure settles on its static image. Without the video (optional asset) the image shows directly.
-function initPlayOnceFigure(figure) {
-  const video = figure.querySelector('video.play-once-video');
-  const image = figure.querySelector('.play-once-image');
-  if (!image) return;
-  const showStatic = () => {
-    if (video) video.style.display = 'none';
-    image.style.display = image.tagName === 'IMG' ? 'block' : 'flex';
-  };
-  if (!video || !('IntersectionObserver' in window)) { showStatic(); return; }
-  const observer = new IntersectionObserver((entries) => {
+// Animated figures (teaser, Fig. 2): the video loops while the figure is on screen and pauses
+// when it scrolls away. Without the video (optional asset) the static image shows instead.
+function initLoopingFigure(figure) {
+  const video = figure.querySelector('video.loop-video');
+  const image = figure.querySelector('.loop-fallback');
+  if (!video) {
+    if (image) image.style.display = image.tagName === 'IMG' ? 'block' : 'flex';
+    return;
+  }
+  if (image) image.remove();
+  video.loop = true;
+  if (!('IntersectionObserver' in window)) { video.play().catch(() => {}); return; }
+  new IntersectionObserver((entries) => {
     entries.forEach((entry) => {
-      if (entry.isIntersecting) {
-        video.playbackRate = 1;
-        video.play().catch(showStatic);
-      } else if (!video.paused) {
-        video.pause();
-      }
+      if (entry.isIntersecting) video.play().catch(() => {});
+      else if (!video.paused) video.pause();
     });
-  }, { threshold: 0.3 });
-  observer.observe(video);
-  video.addEventListener('ended', () => {
-    observer.unobserve(video);
-    showStatic();
-  });
+  }, { threshold: 0.2 }).observe(video);
 }
 
 function initBibtexCopy() {
@@ -204,5 +196,5 @@ document.addEventListener('DOMContentLoaded', async () => {
     initCompareSlider(slider);
   });
   initGalleryVideos();
-  document.querySelectorAll('figure.play-once-figure').forEach(initPlayOnceFigure);
+  document.querySelectorAll('figure.loop-figure').forEach(initLoopingFigure);
 });

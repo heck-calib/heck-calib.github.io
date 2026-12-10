@@ -12,7 +12,7 @@ configurations, and the robot model. The figure's caption in the paper:
 > pi selects the next configuration to resolve remaining ambiguity.
 
 ## Inputs
-- `static/images/pipeline.png`: the static figure (2720x684). The page shows it after the video ends.
+- `static/images/pipeline.png`: the static figure (2720x684). The page shows it when the video is missing.
 - The vector original is `figures/Pipeline v5 (double-column, 1360×342).pdf` in the paper's Overleaf
   project. Ask me for it, or for the layered design source, if you need sharper layers.
 
@@ -29,12 +29,14 @@ configurations, and the robot model. The figure's caption in the paper:
    estimate T_hat_t) feeds the Policy pi, which proposes the next configuration q_t+1 (green). The
    arm moves to it and the green arrow loops back into the middle panel as the next column (q_t+1,
    o_t+1 = ?).
-4. (17-19 s) Hold on the complete figure.
+4. (17-19 s) Hold on the complete figure (about 2 s), then ease back to the opening state (about 1 s) so the loop restarts without a jump.
 
 ## Requirements
-- The **last frame must match `static/images/pipeline.png`** (same layout, size and colors), so the
-  switch from video to image is invisible. Check it: extract the last frame with ffmpeg and diff it
-  against the PNG; report the difference.
+- The video **loops forever** on the page, so it must loop seamlessly: the last frame flows into the
+  first with no jump or flash. Check it: extract the last and first frames with ffmpeg and compare
+  them; report the difference.
+- The **held complete figure must match `static/images/pipeline.png`** (same layout, size and colors).
+  Check it: extract a frame from the hold and diff it against the PNG; report the difference.
 - Keep the figure's content, symbols, text, colors and fonts unchanged. Animate what is there; add
   no new claims, labels or numbers. Palette: purple `#995bc6` for observed points, beige `#e5dac6`
   for the rendered robot model, blue `#5d99cf` for the selected estimate, green `#5aae7b` for the
@@ -52,6 +54,6 @@ Manim or Remotion are fine too. Before rendering the full video, show me 4-5 key
 storyboard and wait for my OK.
 
 ## Check
-Serve the site (`python3 -m http.server 8000`) and open it: Fig. 2 should play once when scrolled
-into view, then stay on the static figure. Keep the scripts you wrote under
+Serve the site (`python3 -m http.server 8000`) and open it: Fig. 2 should loop smoothly while on
+screen. Keep the scripts you wrote under
 `tools/animations/fig2/` so the video can be re-rendered.

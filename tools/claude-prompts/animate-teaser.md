@@ -9,7 +9,7 @@ only on data synthesized from the robot model (URDF) and refines its estimate as
 through ordinary configurations. No calibration target or real training data is needed.
 
 ## Inputs
-- `static/images/teaser.png`: the static figure (2000x1295). The page shows it after the video ends.
+- `static/images/teaser.png`: the static figure (2000x1295). The page shows it when the video is missing.
 - The vector original is `figures/heck_fig1.pdf` in the paper's Overleaf project. Ask me for it, or
   for the layered design source, if you need sharper layers than the PNG gives.
 
@@ -29,12 +29,14 @@ The figure has three panels:
    image appears; the estimated camera starts off the ground-truth camera and moves onto it.
 3. (7-11 s) Refinement panel: frames 1, 2, 3 appear in turn with their arrows; within each frame the
    purple points settle onto the robot.
-4. (11-12 s) Hold on the complete figure.
+4. (11-12 s) Hold on the complete figure (about 2 s), then ease back to the opening state (about 1 s) so the loop restarts without a jump.
 
 ## Requirements
-- The **last frame must match `static/images/teaser.png`** (same layout, size and colors), so the
-  switch from video to image is invisible. Check it: extract the last frame with ffmpeg and diff it
-  against the PNG; report the difference.
+- The video **loops forever** on the page, so it must loop seamlessly: the last frame flows into the
+  first with no jump or flash. Check it: extract the last and first frames with ffmpeg and compare
+  them; report the difference.
+- The **held complete figure must match `static/images/teaser.png`** (same layout, size and colors).
+  Check it: extract a frame from the hold and diff it against the PNG; report the difference.
 - Keep the figure's content, text, colors and fonts unchanged. Animate what is there; add no new
   claims, labels or numbers. Palette: purple `#995bc6` for HECK and observed points, beige `#e5dac6`
   for the robot model, light-gray panels `#f4f4f4`, dark pills `#393939`, Helvetica/Arial.
@@ -50,6 +52,6 @@ Manim or Remotion are fine too. Before rendering the full video, show me 4-5 key
 storyboard and wait for my OK.
 
 ## Check
-Serve the site (`python3 -m http.server 8000`) and open it: the teaser should play once when
-scrolled into view, then stay on the static figure. Keep the scripts you wrote under
+Serve the site (`python3 -m http.server 8000`) and open it: the teaser should loop smoothly while on
+screen. Keep the scripts you wrote under
 `tools/animations/teaser/` so the video can be re-rendered.

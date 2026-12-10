@@ -8,8 +8,8 @@ this repository (the folder with `index.html`) and paste the whole prompt file.
 | [animate-teaser.md](animate-teaser.md) | `static/videos/teaser.mp4`, animated Fig. 1 |
 | [animate-fig2.md](animate-fig2.md) | `static/videos/pipeline.mp4`, animated Fig. 2 |
 
-Both videos are optional: the page shows the static figure until the file exists, then plays the
-video once when it scrolls into view and settles on the static figure.
+Both videos are optional: the page shows the static figure until the file exists. Once it exists,
+the video loops forever while the figure is on screen.
 
 Best input is the figure's layered source (the design file the PDF was exported from, as SVG with
 separate layers). If you have it, put it next to the prompt's other inputs and say so when you

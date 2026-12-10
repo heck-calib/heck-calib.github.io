@@ -1,0 +1,31 @@
+{
+  "_readme": "Data behind the native charts (static/js/charts.js). Copied from the paper's plot scripts on Overleaf: figures/plot_active_real.py and figures/plot_ablation_v5.py. Edit numbers here, not in the JS.",
+  "online_steps": {
+    "source": "figures/plot_active_real.py; median ADD over 25 real-robot camera placements, a placement without an estimate counts as worst.",
+    "steps": [1, 2, 3, 4, 5, 6, 7, 8],
+    "series": [
+      {"key": "checkerboard", "name": "Checkerboard", "values": [null, 4.39, 3.49, 2.97, 2.97, 2.43, 2.36, 2.34]},
+      {"key": "structured", "name": "Structured motion", "values": [null, 1.79, 1.65, 1.51, 1.55, 1.77, 1.78, 1.79]},
+      {"key": "heck", "name": "HECK (ours)", "values": [null, 1.67, 1.56, 1.54, 1.51, 1.51, 1.48, 1.49]}
+    ]
+  },
+  "ablation": {
+    "source": "figures/plot_ablation_v5.py; AUC@10 cm (%) of the final estimate from 8 frames before ICP, mean of DROID-100 and RoboKeyGen.",
+    "variants": [
+      {"name": "Rotation grid", "value": 53.2, "error": null},
+      {"name": "Geometric only", "value": 58.1, "error": null},
+      {"name": "Learned only", "value": 52.1, "error": null},
+      {"name": "HECK (ours)", "value": 65.1, "error": null, "ours": true}
+    ],
+    "_todo_error": "COLLABORATOR TODO: the paper figure shows error bars; put their half-widths in 'error' (and say what they are in 'error_kind', e.g. 'std over seeds'). The chart draws them once they are set."
+  },
+  "scaling": {
+    "source": "figures/plot_ablation_v5.py; AUC@10 cm (%) against the number of initial candidates.",
+    "candidates": [1, 8, 32, 128, 648],
+    "series": [
+      {"key": "droid", "name": "DROID-100", "values": [16.4, 41.6, 53.7, 56.5, 60.1]},
+      {"key": "robokeygen", "name": "RoboKeyGen", "values": [0.0, 24.4, 24.7, 58.1, 70.1], "_note": "Not tabulated in the paper; derived as 2 x mean - DROID-100 in plot_ablation_v5.py. COLLABORATOR TODO: replace with the measured values."},
+      {"key": "mean", "name": "Mean", "values": [8.2, 33.0, 39.2, 57.3, 65.1]}
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "pose_21/structured_6": [{"background_step":8,"box":[610,96,718,309]}],
+  "pose_21/structured_7": [{"background_step":8,"box":[609,93,718,309]}],
+  "pose_23/heck_1": [{"background_step":8,"box":[455,141,510,179]}],
+  "pose_23/heck_2": [{"background_step":8,"box":[471,154,506,173]}],
+  "pose_23/heck_3": [{"background_step":8,"box":[39,82,129,158]}],
+  "pose_23/heck_4": [{"background_step":8,"box":[0,109,32,159]}],
+  "pose_23/heck_7": [{"background_step":8,"box":[0,81,72,175]}]
+}
