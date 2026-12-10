@@ -11,7 +11,7 @@
         content="Hand-Eye Calibration from Kinematics (HECK): markerless robot-to-camera calibration from depth, trained entirely in simulation.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="static/images/teaser.png">
-  <link rel="stylesheet" href="static/css/style.css?v=202612101746">
+  <link rel="stylesheet" href="static/css/style.css?v=202612101749">
 </head>
 <body>
   <!--
@@ -62,11 +62,6 @@
              data-asset="Fig. 1 of the paper (figures/heck_fig1.pdf) exported as PNG, about 2000 px wide."
              data-aspect="680 / 440"
              alt="HECK estimates the transform between a fixed camera and the robot base from depth images, joint configurations, and the robot model.">
-        <p class="figure-caption">
-          <b>Hand-eye calibration from kinematics.</b> HECK estimates the rigid transform between a fixed camera
-          and the robot base using only depth images, joint configurations, and the robot model. No calibration
-          target or real training data is needed.
-        </p>
       </figure>
 
       <!-- Abstract -->
@@ -98,18 +93,6 @@
           Calibration therefore reduces to matching this modeled surface to the surface the camera observes.
         </p>
 
-        <figure>
-          <img src="static/images/pipeline.png"
-               data-asset="Fig. 2 of the paper (figures/Pipeline v5 (double-column, 1360x342).pdf) exported as PNG, about 2400 px wide."
-               data-aspect="1360 / 342"
-               alt="Overview of HECK: refiner and scorer per candidate, verification across configurations, and a learned policy that selects the next configuration.">
-          <p class="figure-caption">
-            <b>Overview of HECK.</b> <i>Left</i>: the refiner corrects each candidate transform and the scorer
-            rates its agreement with the observation. <i>Middle</i>: candidates are verified across all visited
-            configurations and the highest-scoring one becomes the estimate. <i>Right</i>: a learned policy
-            selects the next configuration to resolve remaining ambiguity.
-          </p>
-        </figure>
 
         <ul>
           <li>
@@ -131,6 +114,13 @@
             with the fewest frames.
           </li>
         </ul>
+
+        <figure>
+          <img src="static/images/pipeline.png"
+               data-asset="Fig. 2 of the paper (figures/Pipeline v5 (double-column, 1360x342).pdf) exported as PNG, about 2400 px wide."
+               data-aspect="1360 / 342"
+               alt="Overview of HECK: refiner and scorer per candidate, verification across configurations, and a learned policy that selects the next configuration.">
+        </figure>
       </div>
 
       <div class="video-gallery-section">
@@ -141,7 +131,6 @@
                    data-aspect="16 / 9">
               <source src="static/videos/verification.mp4" type="video/mp4">
             </video>
-            <p class="item-caption"><b>Verification across configurations.</b> Candidates that fit one view but not the next are discarded as the robot moves.</p>
           </div>
         </div>
       </div>
@@ -153,6 +142,12 @@
           We compare three ways to calibrate the same camera on a Franka arm, at 25 ZED&nbsp;2i camera
           placements. Each method starts from the same configuration and gets the same budget of 8 calibration
           steps, each moving the arm and adding a frame. DROID's calibration routine supplies the reference.
+        </p>
+        <p>
+          The videos and overlays show one camera placement. The numbers are over all 25 placements after 8 steps:
+          median ADD, AUC@10&nbsp;cm, and the fraction of placements calibrated below 2&nbsp;cm. Over the steps,
+          the learned policy converges faster than structured motion and the checkerboard; no method has an
+          estimate after the first step.
         </p>
       </div>
       <div class="compare-grid">
@@ -226,21 +221,12 @@
           </div>
         </div>
       </div>
-      <p class="figure-caption compare-caption">
-        Videos and overlays show one camera placement. Numbers are over all 25 placements after 8 steps: median ADD,
-        AUC@10&nbsp;cm, and the fraction of placements calibrated below 2&nbsp;cm.
-      </p>
 
       <figure class="figure-chart">
         <img src="static/images/online_steps.png" style="background:#fff;"
              data-asset="Median ADD over calibration steps on the real robot (figures/Online calibration, real robot (0.55-column, 408x282).pdf) exported as PNG."
              data-aspect="408 / 282"
              alt="Median ADD over calibration steps for the learned policy, structured motion, and checkerboard.">
-        <p class="figure-caption">
-          <b>Calibration over steps.</b> Median ADD over 25 camera placements on a real Franka arm. The learned
-          policy converges faster than structured motion and checkerboard. No method produces an estimate at
-          step&nbsp;1.
-        </p>
       </figure>
 
       <!-- ================= OFFLINE CALIBRATION ================= -->
@@ -252,6 +238,11 @@
           simulation-trained checkpoint. HECK attains a median ADD below 2&nbsp;cm and the highest AUC in all
           three settings. On the cluttered and often truncated DROID-100 views, it brings 92 of 100 views below
           10&nbsp;cm, versus 70 for the strongest RGB-based baseline.
+        </p>
+        <p>
+          The table reports median ADD (cm) and AUC@10&nbsp;cm (%); a missing output counts as a failure, and the
+          paper reports two more DREAM variants. In the examples below, the robot model under the estimated
+          transform (beige) is overlaid on the observed points (purple).
         </p>
       </div>
       <figure class="result-table-wrap result-table-wide">
@@ -269,37 +260,33 @@
             <tr class="is-ours"><td>HECK (Ours)</td><td>depth + joints</td><td>1.74</td><td>71.7</td><td>1.50</td><td>84.9</td><td>1.82</td><td>77.4</td></tr>
           </tbody>
         </table>
-        <p class="figure-caption">
-          Median ADD (cm) and AUC@10&nbsp;cm (%) on three real-world settings. A missing output counts as a failure.
-          The paper also reports two more DREAM variants.
-        </p>
       </figure>
 
       <div class="video-gallery-section" id="gallery-section-offline">
         <div class="video-grid">
           <div class="video-item">
+            <p class="item-label"><b>DROID-100</b> &middot; Stereo depth, cluttered scenes</p>
             <video class="gallery-video" muted playsinline loop preload="metadata"
                    data-asset="DROID-100 example: the robot model under the running estimate (beige) overlaid on the observed point cloud (purple), refining over the frames of one episode. Square or 4:3 works."
                    data-aspect="4 / 3">
               <source src="static/videos/offline/droid.mp4" type="video/mp4">
             </video>
-            <p class="item-caption"><b>DROID-100.</b> Stereo depth, cluttered scenes</p>
           </div>
           <div class="video-item">
+            <p class="item-label"><b>RoboKeyGen</b> &middot; Active-stereo depth</p>
             <video class="gallery-video" muted playsinline loop preload="metadata"
                    data-asset="RoboKeyGen example: same overlay style as the DROID-100 video."
                    data-aspect="4 / 3">
               <source src="static/videos/offline/robokeygen.mp4" type="video/mp4">
             </video>
-            <p class="item-caption"><b>RoboKeyGen.</b> Active-stereo depth</p>
           </div>
           <div class="video-item">
+            <p class="item-label"><b>In-House</b> &middot; Time-of-flight depth</p>
             <video class="gallery-video" muted playsinline loop preload="metadata"
                    data-asset="In-House example: same overlay style as the DROID-100 video."
                    data-aspect="4 / 3">
               <source src="static/videos/offline/inhouse.mp4" type="video/mp4">
             </video>
-            <p class="item-caption"><b>In-House.</b> Time-of-flight depth</p>
           </div>
         </div>
       </div>
@@ -309,11 +296,6 @@
              data-asset="Qualitative results figure of the paper (Fig. 3, figures/Figure 3 qualitative 2 (single-column, 680x409).pdf) exported as PNG."
              data-aspect="680 / 409"
              alt="Qualitative results on DROID-100, RoboKeyGen, and In-House: the robot model under the estimated transform overlaid on the observed points.">
-        <p class="figure-caption">
-          <b>Qualitative results.</b> A single simulation-trained checkpoint transfers across DROID-100,
-          RoboKeyGen, and In-House without adaptation. The robot model under the estimated transform (beige) is
-          overlaid on the observed points (purple).
-        </p>
       </figure>
 
       <!-- ================= ANALYSIS ================= -->
@@ -325,18 +307,17 @@
           60.1% and 70.1%. With identical initial candidates and computation, the gain comes from the changing
           geometry of the robot alone.
         </p>
+        <p>
+          <b>Components and test-time scaling.</b> Replacing either motion-based initialization or complementary
+          scoring lowers the AUC@10&nbsp;cm of the final estimate from 8 frames (left, averaged over DROID-100 and
+          RoboKeyGen, before ICP refinement), and accuracy grows with the number of initial candidates (right).
+        </p>
       </div>
       <figure class="figure-narrow">
         <img src="static/images/ablation.png" style="background:#fff;"
              data-asset="Ablation and test-time scaling figure of the paper (figures/Ablation and scaling (single-column, 680x291).pdf) exported as PNG."
              data-aspect="680 / 291"
              alt="Ablation study and test-time scaling: AUC of the final estimate for each variant and for growing numbers of initial candidates.">
-        <p class="figure-caption">
-          <b>Ablation study and test-time scaling.</b> AUC@10&nbsp;cm of the final estimate from 8 frames, before
-          ICP refinement. <i>Left</i>: each variant replaces one component of HECK; both motion-based
-          initialization and complementary scoring contribute. <i>Right</i>: performance scales with the number
-          of initial candidates.
-        </p>
       </figure>
 
       <!-- ================= ACKNOWLEDGEMENT ================= -->
@@ -368,6 +349,6 @@
       <a href="https://relic-locoman.github.io/" target="_blank">ReLIC</a>.
     </footer>
   </div>
-  <script src="static/js/main.js?v=202612101746"></script>
+  <script src="static/js/main.js?v=202612101749"></script>
 </body>
 </html>

@@ -581,3 +581,8 @@ body { color: var(--heck-ink); }
 .compare-caption { text-align: center; margin-bottom: 20px; }
 @media (max-width: 860px) { .compare-grid { grid-template-columns: 1fr; } }
 .compare-card .asset-placeholder { aspect-ratio: auto !important; min-height: 150px; }
+.video-item .item-label { font-size: 13px; color: #555; margin: 0 4px 8px; }
+/* Figures carry no captions; keep the gap to the next block that the caption used to give. */
+figure { margin: 20px 0 44px; }
+.figure-row { margin-bottom: 44px; }
+.video-gallery-section { margin-bottom: 44px; }
