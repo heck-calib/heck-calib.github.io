@@ -58,35 +58,31 @@ function initGalleryVideos() {
   });
 }
 
-// Teaser: play once at 1x when scrolled into view, then settle on the static figure.
-function initTeaser() {
-  const teaserVideo = document.getElementById('teaser-video');
-  const teaserImage = document.getElementById('teaser-image');
-  if (!teaserImage) return;
-  const showStaticTeaser = () => {
-    if (teaserVideo) teaserVideo.style.display = 'none';
-    teaserImage.style.display = teaserImage.tagName === 'IMG' ? 'block' : 'flex';
+// Animated figures (teaser, Fig. 2): the video plays once at 1x when scrolled into view, then the
+// figure settles on its static image. Without the video (optional asset) the image shows directly.
+function initPlayOnceFigure(figure) {
+  const video = figure.querySelector('video.play-once-video');
+  const image = figure.querySelector('.play-once-image');
+  if (!image) return;
+  const showStatic = () => {
+    if (video) video.style.display = 'none';
+    image.style.display = image.tagName === 'IMG' ? 'block' : 'flex';
   };
-  if (!teaserVideo || teaserVideo.tagName !== 'VIDEO') {
-    // Video missing: show its placeholder if there is one, else the image.
-    if (!teaserVideo) showStaticTeaser();
-    return;
-  }
-  if (!('IntersectionObserver' in window)) { showStaticTeaser(); return; }
-  const teaserObserver = new IntersectionObserver((entries) => {
+  if (!video || !('IntersectionObserver' in window)) { showStatic(); return; }
+  const observer = new IntersectionObserver((entries) => {
     entries.forEach((entry) => {
       if (entry.isIntersecting) {
-        teaserVideo.playbackRate = 1;
-        teaserVideo.play().catch(showStaticTeaser);
-      } else if (!teaserVideo.paused) {
-        teaserVideo.pause();
+        video.playbackRate = 1;
+        video.play().catch(showStatic);
+      } else if (!video.paused) {
+        video.pause();
       }
     });
   }, { threshold: 0.3 });
-  teaserObserver.observe(teaserVideo);
-  teaserVideo.addEventListener('ended', () => {
-    teaserObserver.unobserve(teaserVideo);
-    showStaticTeaser();
+  observer.observe(video);
+  video.addEventListener('ended', () => {
+    observer.unobserve(video);
+    showStatic();
   });
 }
 
@@ -106,5 +102,5 @@ document.addEventListener('DOMContentLoaded', async () => {
   initBibtexCopy();
   await checkAssets();
   initGalleryVideos();
-  initTeaser();
+  document.querySelectorAll('figure.play-once-figure').forEach(initPlayOnceFigure);
 });

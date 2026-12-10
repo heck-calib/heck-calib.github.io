@@ -11,7 +11,7 @@
         content="Hand-Eye Calibration from Kinematics (HECK): markerless robot-to-camera calibration from depth, trained entirely in simulation.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="static/images/teaser.png">
-  <link rel="stylesheet" href="static/css/style.css?v=202612101749">
+  <link rel="stylesheet" href="static/css/style.css?v=202612101751">
 </head>
 <body>
   <!--
@@ -51,14 +51,18 @@
         </a>
       </div>
 
-      <!-- Teaser (lead visual): plays once at 1x when scrolled into view, then swaps to the static teaser image (main.js). -->
-      <figure>
-        <video id="teaser-video" muted playsinline preload="auto" data-optional
-               data-asset="Teaser video (about 10-20 s, muted, 16:9): a fixed camera watches the arm move through ordinary configurations, while the rendered robot model under the current estimate snaps onto the observed depth points. Optional: while it is missing the page shows static/images/teaser.png (Fig. 1 of the paper)."
-               data-aspect="16 / 9">
+      <!--
+        COLLABORATOR TODO: animate Fig. 1 with Claude.
+        Paste tools/claude-prompts/animate-teaser.md into Claude Code, run from this repo.
+        It writes static/videos/teaser.mp4. The video plays once when scrolled into view and then
+        holds on static/images/teaser.png; while the video is missing, the PNG shows directly.
+      -->
+      <figure class="play-once-figure">
+        <video class="play-once-video" muted playsinline preload="auto" data-optional
+               data-asset="Optional animated Fig. 1 (see tools/claude-prompts/animate-teaser.md).">
           <source src="static/videos/teaser.mp4" type="video/mp4">
         </video>
-        <img id="teaser-image" src="static/images/teaser.png" style="display:none;"
+        <img class="play-once-image" src="static/images/teaser.png" style="display:none;"
              data-asset="Fig. 1 of the paper (figures/heck_fig1.pdf) exported as PNG, about 2000 px wide."
              data-aspect="680 / 440"
              alt="HECK estimates the transform between a fixed camera and the robot base from depth images, joint configurations, and the robot model.">
@@ -115,8 +119,17 @@
           </li>
         </ul>
 
-        <figure>
-          <img src="static/images/pipeline.png"
+        <!--
+          COLLABORATOR TODO: animate Fig. 2 with Claude.
+          Paste tools/claude-prompts/animate-fig2.md into Claude Code, run from this repo.
+          It writes static/videos/pipeline.mp4, which plays once and then holds on pipeline.png.
+        -->
+        <figure class="play-once-figure">
+          <video class="play-once-video" muted playsinline preload="auto" data-optional
+                 data-asset="Optional animated Fig. 2 (see tools/claude-prompts/animate-fig2.md).">
+            <source src="static/videos/pipeline.mp4" type="video/mp4">
+          </video>
+          <img class="play-once-image" src="static/images/pipeline.png" style="display:none;"
                data-asset="Fig. 2 of the paper (figures/Pipeline v5 (double-column, 1360x342).pdf) exported as PNG, about 2400 px wide."
                data-aspect="1360 / 342"
                alt="Overview of HECK: refiner and scorer per candidate, verification across configurations, and a learned policy that selects the next configuration.">
@@ -349,6 +362,6 @@
       <a href="https://relic-locoman.github.io/" target="_blank">ReLIC</a>.
     </footer>
   </div>
-  <script src="static/js/main.js?v=202612101749"></script>
+  <script src="static/js/main.js?v=202612101751"></script>
 </body>
 </html>

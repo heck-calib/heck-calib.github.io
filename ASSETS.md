@@ -28,7 +28,8 @@ Still missing:
 | `static/videos/offline/droid.mp4` | Recorded data | DROID-100 episode: robot model under the running estimate (beige) over the observed points (purple), refining over frames. 4:3 or square. |
 | `static/videos/offline/robokeygen.mp4` | Recorded data | Same, RoboKeyGen. |
 | `static/videos/offline/inhouse.mp4` | Recorded data | Same, In-House. |
-| `static/videos/teaser.mp4` | Top | *Optional.* Teaser, 10-20 s, 16:9: the arm moves through ordinary configurations while the rendered robot snaps onto the observed depth. Plays once, then shows `teaser.png`. Without it the page shows `teaser.png` directly, with no placeholder. |
+| `static/videos/teaser.mp4` | Top | *Optional.* Animated Fig. 1: paste `tools/claude-prompts/animate-teaser.md` into Claude Code. Plays once, then shows `teaser.png`; without it the PNG shows directly. |
+| `static/videos/pipeline.mp4` | Method | *Optional.* Animated Fig. 2: paste `tools/claude-prompts/animate-fig2.md` into Claude Code. Plays once, then shows `pipeline.png`; without it the PNG shows directly. |
 
 Colors: match the paper's figures. HECK and observed points are purple (`#995bc6`), the robot
 model is beige (`#e5dac6`), and in comparisons checkerboard is orange (`#e8bc95`) and structured
