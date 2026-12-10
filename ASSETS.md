@@ -25,11 +25,25 @@ Still missing:
 | `static/images/compare/structured.png` | Checkerboard vs. HECK | Same, structured motion's final estimate. |
 | `static/images/compare/ours.png` | Checkerboard vs. HECK | Same, HECK's final estimate. |
 | `static/videos/verification.mp4` | Method | Explainer animation: several candidate transforms fit the first view; wrong ones drift off the observed points as the arm moves, leaving one. |
-| `static/videos/offline/droid.mp4` | Recorded data | DROID-100 episode: robot model under the running estimate (beige) over the observed points (purple), refining over frames. 4:3 or square. |
-| `static/videos/offline/robokeygen.mp4` | Recorded data | Same, RoboKeyGen. |
-| `static/videos/offline/inhouse.mp4` | Recorded data | Same, In-House. |
+| `static/videos/offline/droid.mp4` | Recorded data | DROID-100 episode with the robot mask under the HECK estimate drawn on **every frame** (purple `#995bc6` fill at ~45% opacity plus a solid outline). Full episode or a 10-20 s clip. |
+| `static/videos/offline/robokeygen.mp4` | Recorded data | Same, a RoboKeyGen sequence. |
+| `static/videos/offline/inhouse.mp4` | Recorded data | Same, an In-House sequence. |
 | `static/videos/teaser.mp4` | Top | *Optional.* Animated Fig. 1: paste `tools/claude-prompts/animate-teaser.md` into Claude Code. Plays once, then shows `teaser.png`; without it the PNG shows directly. |
 | `static/videos/pipeline.mp4` | Method | *Optional.* Animated Fig. 2: paste `tools/claude-prompts/animate-fig2.md` into Claude Code. Plays once, then shows `pipeline.png`; without it the PNG shows directly. |
+
+## Random DROID episodes: stock calibration vs. HECK
+
+The page builds one draggable before/after slider per entry in `static/data/droid_compare.json`
+(left of the divider: DROID's shipped extrinsics; right: HECK). To fill it:
+
+1. Draw episodes at random from DROID (no hand-picking, no filtering on how well HECK does) and write
+   how in the manifest's `sampling` field, e.g. "6 episodes, uniform over DROID-100, numpy seed 0".
+2. For each episode render the same frame (or clip) twice: robot mask from DROID's stock extrinsics
+   in orange (`#e8bc95` fill, `#a87048` outline) and from the HECK estimate in purple (`#995bc6` fill,
+   `#643c81` outline). Same size; images (`.jpg`/`.png`) or `.mp4` clips (the pair then plays in sync).
+3. Save them as listed in the manifest (`static/images/droid_compare/epNN_stock.jpg`,
+   `epNN_heck.jpg`, or change the paths) and set each `id` to the DROID episode id. Add or remove
+   entries freely; `aspect` sets the slider shape.
 
 Colors: match the paper's figures. HECK and observed points are purple (`#995bc6`), the robot
 model is beige (`#e5dac6`), and in comparisons checkerboard is orange (`#e8bc95`) and structured

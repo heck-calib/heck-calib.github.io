@@ -1,0 +1,37 @@
+{
+  "_readme": "One entry per randomly sampled DROID episode. 'stock' shows the robot mask from DROID's shipped extrinsics (orange), 'heck' the mask from the HECK estimate (purple), on the same frame(s). Files can be .jpg/.png images or .mp4 videos (both of a pair the same type, size and length). Replace 'id' with the DROID episode id. 'sampling' says how episodes were drawn; it is not shown on the page.",
+  "sampling": "TODO: e.g. 6 episodes drawn uniformly from DROID-100 with numpy seed 0, no filtering",
+  "aspect": "16 / 9",
+  "episodes": [
+    {
+      "id": "episode 1",
+      "stock": "static/images/droid_compare/ep01_stock.jpg",
+      "heck": "static/images/droid_compare/ep01_heck.jpg"
+    },
+    {
+      "id": "episode 2",
+      "stock": "static/images/droid_compare/ep02_stock.jpg",
+      "heck": "static/images/droid_compare/ep02_heck.jpg"
+    },
+    {
+      "id": "episode 3",
+      "stock": "static/images/droid_compare/ep03_stock.jpg",
+      "heck": "static/images/droid_compare/ep03_heck.jpg"
+    },
+    {
+      "id": "episode 4",
+      "stock": "static/images/droid_compare/ep04_stock.jpg",
+      "heck": "static/images/droid_compare/ep04_heck.jpg"
+    },
+    {
+      "id": "episode 5",
+      "stock": "static/images/droid_compare/ep05_stock.jpg",
+      "heck": "static/images/droid_compare/ep05_heck.jpg"
+    },
+    {
+      "id": "episode 6",
+      "stock": "static/images/droid_compare/ep06_stock.jpg",
+      "heck": "static/images/droid_compare/ep06_heck.jpg"
+    }
+  ]
+}

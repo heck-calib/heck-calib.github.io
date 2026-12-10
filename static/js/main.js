@@ -98,9 +98,111 @@ function initBibtexCopy() {
   });
 }
 
+// Random DROID episodes: one draggable slider per manifest entry, stock calibration (left) vs.
+// HECK (right). Built before the asset check so missing files become placeholders.
+function makeCompareMedia(src, side, label, aspect) {
+  const isVideo = /\.(mp4|webm)$/i.test(src);
+  const el = document.createElement(isVideo ? 'video' : 'img');
+  if (isVideo) {
+    el.muted = true; el.loop = true; el.playsInline = true; el.preload = 'metadata';
+    el.className = 'gallery-video cs-media cs-' + side;
+    const source = document.createElement('source');
+    source.src = src; source.type = 'video/mp4';
+    el.appendChild(source);
+  } else {
+    el.src = src; el.alt = label; el.className = 'cs-media cs-' + side; el.loading = 'lazy';
+  }
+  el.dataset.asset = label;
+  el.dataset.aspect = aspect;
+  return el;
+}
+
+function initCompareSlider(slider) {
+  const setPos = (clientX) => {
+    const rect = slider.getBoundingClientRect();
+    const pct = Math.min(100, Math.max(0, ((clientX - rect.left) / rect.width) * 100));
+    slider.style.setProperty('--pos', pct + '%');
+  };
+  let dragging = false;
+  slider.addEventListener('pointerdown', (e) => { dragging = true; slider.setPointerCapture(e.pointerId); setPos(e.clientX); });
+  slider.addEventListener('pointermove', (e) => { if (dragging) setPos(e.clientX); });
+  const stop = () => { dragging = false; };
+  slider.addEventListener('pointerup', stop);
+  slider.addEventListener('pointercancel', stop);
+  slider.addEventListener('keydown', (e) => {
+    const cur = parseFloat(slider.style.getPropertyValue('--pos')) || 50;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      const next = Math.min(100, Math.max(0, cur + (e.key === 'ArrowLeft' ? -5 : 5)));
+      slider.style.setProperty('--pos', next + '%');
+    }
+  });
+  // Keep a video pair in step.
+  const videos = slider.querySelectorAll('video');
+  if (videos.length === 2) {
+    const [a, b] = videos;
+    a.addEventListener('play', () => { b.currentTime = a.currentTime; b.play().catch(() => {}); });
+    a.addEventListener('pause', () => b.pause());
+    a.addEventListener('timeupdate', () => { if (Math.abs(a.currentTime - b.currentTime) > 0.1) b.currentTime = a.currentTime; });
+    b.classList.remove('gallery-video');
+  }
+}
+
+async function buildDroidCompare() {
+  const grid = document.getElementById('droid-compare');
+  if (!grid) return;
+  let manifest;
+  try {
+    const response = await fetch(grid.dataset.manifest, { cache: 'no-cache' });
+    if (!response.ok) throw new Error(response.status);
+    manifest = await response.json();
+  } catch (error) {
+    grid.remove();
+    return;
+  }
+  const aspect = manifest.aspect || '16 / 9';
+  (manifest.episodes || []).forEach((ep) => {
+    const item = document.createElement('div');
+    item.className = 'video-item';
+    const label = document.createElement('p');
+    label.className = 'item-label';
+    label.textContent = ep.id;
+    const slider = document.createElement('div');
+    slider.className = 'compare-slider';
+    slider.style.aspectRatio = aspect;
+    slider.tabIndex = 0;
+    slider.setAttribute('role', 'slider');
+    slider.setAttribute('aria-label', 'Stock DROID calibration versus HECK for ' + ep.id);
+    slider.appendChild(makeCompareMedia(ep.stock, 'left',
+      ep.id + ': robot mask from DROID\'s shipped extrinsics (orange), every frame.', aspect));
+    slider.appendChild(makeCompareMedia(ep.heck, 'right',
+      ep.id + ': robot mask from the HECK estimate (purple), same frames.', aspect));
+    slider.insertAdjacentHTML('beforeend',
+      '<div class="cs-handle"></div><span class="cs-tag cs-tag-left">Stock DROID</span><span class="cs-tag cs-tag-right">HECK</span>');
+    item.appendChild(label);
+    item.appendChild(slider);
+    grid.appendChild(item);
+  });
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   initBibtexCopy();
+  await buildDroidCompare();
   await checkAssets();
+  document.querySelectorAll('.compare-slider').forEach((slider) => {
+    // A pair with a missing file becomes one placeholder naming both files.
+    if (slider.querySelector('.asset-placeholder')) {
+      const paths = Array.from(slider.querySelectorAll('.cs-media, .asset-placeholder'))
+        .map((el) => el.classList.contains('asset-placeholder') ? el.querySelector('.ph-path').textContent : assetPath(el));
+      const fake = document.createElement('div');
+      fake.dataset.asset = 'Same frames twice, from a randomly drawn DROID episode: the robot mask from DROID\'s shipped extrinsics (orange #e8bc95) and from the HECK estimate (purple #995bc6). Listed in static/data/droid_compare.json.';
+      fake.dataset.aspect = slider.querySelector('[data-aspect]')?.dataset.aspect || '16 / 9';
+      slider.replaceWith(fake);
+      replaceWithPlaceholder(fake, paths.join('  +  '));
+      return;
+    }
+    initCompareSlider(slider);
+  });
   initGalleryVideos();
   document.querySelectorAll('figure.play-once-figure').forEach(initPlayOnceFigure);
 });

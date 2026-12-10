@@ -11,7 +11,7 @@
         content="Hand-Eye Calibration from Kinematics (HECK): markerless robot-to-camera calibration from depth, trained entirely in simulation.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="static/images/teaser.png">
-  <link rel="stylesheet" href="static/css/style.css?v=202612101751">
+  <link rel="stylesheet" href="static/css/style.css?v=20261210175522">
 </head>
 <body>
   <!--
@@ -254,8 +254,9 @@
         </p>
         <p>
           The table reports median ADD (cm) and AUC@10&nbsp;cm (%); a missing output counts as a failure, and the
-          paper reports two more DREAM variants. In the examples below, the robot model under the estimated
-          transform (beige) is overlaid on the observed points (purple).
+          paper reports two more DREAM variants. In the videos below, the robot mask under the HECK estimate is drawn on every frame of the
+          camera stream. In the figure after them, the robot model under the estimated transform (beige) is
+          overlaid on the observed points (purple).
         </p>
       </div>
       <figure class="result-table-wrap result-table-wide">
@@ -280,7 +281,7 @@
           <div class="video-item">
             <p class="item-label"><b>DROID-100</b> &middot; Stereo depth, cluttered scenes</p>
             <video class="gallery-video" muted playsinline loop preload="metadata"
-                   data-asset="DROID-100 example: the robot model under the running estimate (beige) overlaid on the observed point cloud (purple), refining over the frames of one episode. Square or 4:3 works."
+                   data-asset="DROID-100 episode with the robot mask under the HECK estimate drawn on EVERY frame of the camera video (purple #995bc6 fill at about 45% opacity with a solid outline). Full episode or a 10-20 s clip; 4:3 or the native aspect."
                    data-aspect="4 / 3">
               <source src="static/videos/offline/droid.mp4" type="video/mp4">
             </video>
@@ -288,7 +289,7 @@
           <div class="video-item">
             <p class="item-label"><b>RoboKeyGen</b> &middot; Active-stereo depth</p>
             <video class="gallery-video" muted playsinline loop preload="metadata"
-                   data-asset="RoboKeyGen example: same overlay style as the DROID-100 video."
+                   data-asset="RoboKeyGen sequence with the HECK robot mask drawn on every frame, same style as the DROID-100 video."
                    data-aspect="4 / 3">
               <source src="static/videos/offline/robokeygen.mp4" type="video/mp4">
             </video>
@@ -296,7 +297,7 @@
           <div class="video-item">
             <p class="item-label"><b>In-House</b> &middot; Time-of-flight depth</p>
             <video class="gallery-video" muted playsinline loop preload="metadata"
-                   data-asset="In-House example: same overlay style as the DROID-100 video."
+                   data-asset="In-House sequence with the HECK robot mask drawn on every frame, same style as the DROID-100 video."
                    data-aspect="4 / 3">
               <source src="static/videos/offline/inhouse.mp4" type="video/mp4">
             </video>
@@ -310,6 +311,21 @@
              data-aspect="680 / 409"
              alt="Qualitative results on DROID-100, RoboKeyGen, and In-House: the robot model under the estimated transform overlaid on the observed points.">
       </figure>
+
+      <!--
+        COLLABORATOR TODO: random DROID episodes, stock calibration vs. HECK.
+        Episodes are listed in static/data/droid_compare.json (see ASSETS.md); main.js builds one
+        draggable slider per episode. Left of the divider: DROID's shipped extrinsics (orange mask);
+        right: HECK (purple mask), same frames.
+      -->
+      <div class="section">
+        <p>
+          <b>Unselected DROID episodes.</b> The episodes below are drawn at random from DROID, not picked by
+          hand. Each shows the same camera frames with the robot mask from DROID's shipped calibration
+          (orange, left) and from HECK (purple, right). Drag the divider to compare.
+        </p>
+      </div>
+      <div class="droid-compare-grid" id="droid-compare" data-manifest="static/data/droid_compare.json"></div>
 
       <!-- ================= ANALYSIS ================= -->
       <div class="tagline" id="analysis">Analysis</div>
@@ -362,6 +378,6 @@
       <a href="https://relic-locoman.github.io/" target="_blank">ReLIC</a>.
     </footer>
   </div>
-  <script src="static/js/main.js?v=202612101751"></script>
+  <script src="static/js/main.js?v=20261210175522"></script>
 </body>
 </html>

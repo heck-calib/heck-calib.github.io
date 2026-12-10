@@ -586,3 +586,34 @@ body { color: var(--heck-ink); }
 figure { margin: 20px 0 44px; }
 .figure-row { margin-bottom: 44px; }
 .video-gallery-section { margin-bottom: 44px; }
+
+/* Random DROID episodes: draggable stock-vs-HECK comparison. Orange = DROID's shipped
+   (checkerboard-based) calibration, purple = HECK, as in the paper's plots. */
+.droid-compare-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; margin: 0 0 44px; }
+@media (max-width: 760px) { .droid-compare-grid { grid-template-columns: 1fr; } }
+.compare-slider {
+  position: relative; overflow: hidden; border-radius: 12px; background: var(--heck-panel);
+  touch-action: pan-y; user-select: none; cursor: ew-resize; --pos: 50%;
+}
+.compare-slider > .cs-media {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  display: block; border-radius: 0; box-shadow: none; pointer-events: none;
+}
+.compare-slider > .cs-right { clip-path: inset(0 0 0 var(--pos)); }
+.compare-slider .cs-handle {
+  position: absolute; top: 0; bottom: 0; left: var(--pos); width: 3px; margin-left: -1.5px;
+  background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25); pointer-events: none;
+}
+.compare-slider .cs-handle::after {
+  content: "\2194"; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: 32px; height: 32px; border-radius: 50%; background: #fff; color: var(--heck-ink);
+  display: flex; align-items: center; justify-content: center; font-size: 16px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.25);
+}
+.compare-slider .cs-tag {
+  position: absolute; top: 10px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  color: #fff; pointer-events: none;
+}
+.compare-slider .cs-tag-left { left: 10px; background: #a87048; }
+.compare-slider .cs-tag-right { right: 10px; background: var(--heck-purple-dark); }
+.compare-slider:focus-visible { outline: 3px solid var(--heck-purple-light); outline-offset: 2px; }
