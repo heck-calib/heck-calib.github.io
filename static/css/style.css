@@ -12,7 +12,7 @@ html, body {
   width: 100%;
 }
 body {
-  background: #fdfaf4;
+  background: #ffffff;
   /* font-family: 'Playfair Display', serif; */
   font-family: "Avenir Next", "Inter", "Helvetica Neue", Arial, sans-serif;
   color: #1b1b1b;
@@ -73,7 +73,7 @@ header.full-page-image .bottom-overlay h1 {
   font-size: 20px;
   font-weight: 600;
   letter-spacing: 0.02em;
-  color: #b31b1b;
+  color: #995bc6;
   text-align: center;
   margin: 4px 0 12px;
 }
@@ -88,7 +88,7 @@ header.full-page-image .bottom-overlay h1 {
 }
 
 .authors a:hover {
-  color: #B31B1B; /* Cornell red */
+  color: #995bc6; /* HECK purple (paper figures) */
   text-decoration: none;
   text-decoration-thickness: 1.5px;
   text-underline-offset: 3px;
@@ -138,7 +138,7 @@ header.full-page-image .bottom-overlay h1 {
 /* .quick-links a { font-family: "Avenir Next","Inter", "Helvetica Neue", Arial, sans-serif; font-size: 18px; font-weight: bold; color: #333; margin: 0 36px; text-decoration: none; } */
 /* [> .quick-links a:hover { text-decoration: underline; color: #000; } <] */
 /* .quick-links a:hover { */
-/*   color: #B31B1B; [> Cornell red <] */
+/*   color: #995bc6; [> Cornell red <] */
 /*   text-decoration: none; */
 /*   text-decoration-thickness: 1.5px; */
 /*   text-underline-offset: 3px; */
@@ -171,7 +171,7 @@ header.full-page-image .bottom-overlay h1 {
   color: #1f242b;
   text-decoration: none;
 
-  background: #fdfaf4;
+  background: #ffffff;
   /* border: 1.5px solid #d8e0ea; */
   /* border-radius: 18px; */
   /* box-shadow: 0 2px 8px rgba(20, 24, 30, 0.05); */
@@ -185,9 +185,9 @@ header.full-page-image .bottom-overlay h1 {
 }
 
 .quick-links .quick-btn:hover {
-  color: #B31B1B;
-  border-color: #B31B1B;
-  background: #fffaf5;
+  color: #995bc6;
+  border-color: #995bc6;
+  background: #f8f3fc;
   text-decoration: none;
   transform: translateY(-1px);
   box-shadow: 0 6px 16px rgba(20, 24, 30, 0.10);
@@ -202,8 +202,8 @@ header.full-page-image .bottom-overlay h1 {
 
 .quick-links .quick-btn-primary:hover {
   color: #fff;
-  background: #B31B1B;
-  border-color: #B31B1B;
+  background: #995bc6;
+  border-color: #995bc6;
 }
 
 /* SVG image icons: override global img styling */
@@ -227,7 +227,7 @@ header.full-page-image .bottom-overlay h1 {
 
 /* Optional: tint icons red on hover for non-primary buttons */
 .quick-links .quick-btn:not(.quick-btn-primary):not(.quick-btn-disabled):hover .quick-icon-img {
-  filter: brightness(0) saturate(100%) invert(16%) sepia(82%) saturate(3356%) hue-rotate(345deg) brightness(88%) contrast(96%);
+  filter: brightness(0) saturate(100%) invert(41%) sepia(52%) saturate(1080%) hue-rotate(244deg) brightness(88%) contrast(88%);
 }
 
 .quick-label-stack {
@@ -251,7 +251,7 @@ header.full-page-image .bottom-overlay h1 {
 .quick-links .quick-btn-disabled:focus,
 .quick-links .quick-btn-disabled:active {
   color: #8f949b;
-  background: #fdfaf4;
+  background: #ffffff;
   /* border-color: #e1e6ee; */
   /* box-shadow: 0 2px 8px rgba(20, 24, 30, 0.03); */
   transform: none;
@@ -323,16 +323,16 @@ figure video { display: block; width: 100%; box-shadow: 0 4px 12px rgba(0,0,0,.1
 /* RESULT TABLES (matching the paper) */
 .result-table-wrap { max-width: 460px; margin: 20px auto 10px; text-align: center; }
 .result-table { width: 100%; border-collapse: collapse; font-family: "Avenir Next","Inter", "Helvetica Neue", Arial, sans-serif; font-size: 15px; }
-.result-table th, .result-table td { padding: 8px 14px; text-align: center; border: 1px solid #000; }
+.result-table th, .result-table td { padding: 8px 14px; text-align: center; border: 1px solid #c8c8c8; }
 .result-table th:first-child, .result-table td:first-child { text-align: left; }
-.result-table thead th { background: #000; color: #fff; }
-.result-table tbody tr.is-ours { font-weight: 700; background: #f0ece0; }
+.result-table thead th { background: #393939; color: #fff; }
+.result-table tbody tr.is-ours { font-weight: 700; background: #ece0f4; color: #643c81; }
 
 /* VIDEO GALLERY (grid within the text column; at most 3 videos per row) */
 .video-gallery-section { margin: 30px 0 40px; }
 .video-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; padding: 0 0 10px; }
 .video-grid .gallery-video { width: 100%; height: auto; }
-.gallery-video { border-radius: 15px; box-shadow: 0 4px 12px rgba(0,0,0,.15); background: #fdfaf4; }
+.gallery-video { border-radius: 15px; box-shadow: 0 4px 12px rgba(0,0,0,.15); background: #ffffff; }
 @media (max-width: 1000px) {
   .video-grid { grid-template-columns: repeat(2, 1fr); }
 }
@@ -421,10 +421,10 @@ figure video { display: block; width: 100%; box-shadow: 0 4px 12px rgba(0,0,0,.1
 /* BIBTEX BOX */
 .bibtex-code {
   position: relative;
-  background: #fffdf8;
-  color: #2b2620;
-  border: 1px solid #e6dccb;
-  /* border-left: 4px solid #B31B1B; */
+  background: #f4f4f4;
+  color: #393939;
+  border: 1px solid #e0e0e0;
+  /* border-left: 4px solid #995bc6; */
   border-radius: 12px;
   padding: 54px 22px 22px;
   max-width: 1000px;
@@ -443,7 +443,7 @@ figure video { display: block; width: 100%; box-shadow: 0 4px 12px rgba(0,0,0,.1
 .bibtex-code code {
   font-family: "Roboto Mono", "Courier New", Courier, monospace;
   line-height: 1.65;
-  color: #2b2620;
+  color: #393939;
 }
 
 
@@ -455,19 +455,19 @@ figure video { display: block; width: 100%; box-shadow: 0 4px 12px rgba(0,0,0,.1
   font-size: 13px;
   font-weight: 700;
   color: #fff;
-  background: #737373;
+  background: #393939;
   border: none;
   border-radius: 6px;
   padding: 7px 16px;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(179, 27, 27, 0.22);
+  box-shadow: 0 2px 8px rgba(153, 91, 198, 0.22);
   transition: background 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
 }
 
 .copy-btn:hover {
-  background: #8f1414;
+  background: #643c81;
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(179, 27, 27, 0.28);
+  box-shadow: 0 4px 12px rgba(153, 91, 198, 0.28);
 }
 
 /* Scroll indicator arrow */
@@ -520,13 +520,37 @@ figure video { display: block; width: 100%; box-shadow: 0 4px 12px rgba(0,0,0,.1
   min-height: 140px;
   padding: 20px;
   box-sizing: border-box;
-  border: 2px dashed #c9b99a;
+  border: 2px dashed #c9ace9;
   border-radius: 15px;
-  background: repeating-linear-gradient(45deg, #f7f1e5, #f7f1e5 12px, #fbf7ef 12px, #fbf7ef 24px);
-  color: #6b5d45;
+  background: repeating-linear-gradient(45deg, #f4f4f4, #f4f4f4 12px, #faf7fd 12px, #faf7fd 24px);
+  color: #5a5a5a;
   text-align: center;
   font-family: "Avenir Next", "Inter", "Helvetica Neue", Arial, sans-serif;
 }
-.asset-placeholder .ph-tag { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; color: #b31b1b; }
-.asset-placeholder .ph-path { font-family: "Roboto Mono", monospace; font-size: 13px; color: #3d3427; word-break: break-all; }
+.asset-placeholder .ph-tag { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; color: #995bc6; }
+.asset-placeholder .ph-path { font-family: "Roboto Mono", monospace; font-size: 13px; color: #393939; word-break: break-all; }
 .asset-placeholder .ph-desc { font-size: 13px; line-height: 1.5; max-width: 620px; }
+
+/* Palette and type of the paper's figures: purple for HECK and observed points,
+   beige for the robot model, light-gray panels, dark-gray pills, Helvetica/Arial. */
+:root {
+  --heck-purple: #995bc6;
+  --heck-purple-dark: #643c81;
+  --heck-purple-light: #c9ace9;
+  --heck-purple-pale: #ece0f4;
+  --heck-beige: #e5dac6;
+  --heck-panel: #f4f4f4;
+  --heck-ink: #393939;
+}
+body, .authors, .tagline, .quick-links .quick-btn, .figure-caption, .result-table,
+.video-item .item-caption, .footer, .copy-btn, .asset-placeholder, .sub-hero-text {
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+body { color: var(--heck-ink); }
+.sub-hero-text { color: var(--heck-ink); }
+.tagline { color: var(--heck-ink); }
+.tagline::after { content: ""; display: block; width: 44px; height: 3px; margin: 8px auto 18px; border-radius: 2px; background: var(--heck-purple); }
+.section a, .figure-caption a, .authors .author-notes a { color: var(--heck-purple-dark); }
+.section b { color: #222; }
+.bibtex-code code { color: var(--heck-ink); }
+.footer { border-top-color: #e0e0e0; }

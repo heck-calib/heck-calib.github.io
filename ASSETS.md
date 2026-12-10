@@ -20,12 +20,12 @@ Images: PNG or JPG about 2000 px wide; paper figures can be exported from their 
 | `static/videos/offline/droid.mp4` | Recorded data | DROID-100 episode: robot model under the running estimate (beige) over the observed points (purple), refining over frames. 4:3 or square. |
 | `static/videos/offline/robokeygen.mp4` | Recorded data | Same, RoboKeyGen. |
 | `static/videos/offline/inhouse.mp4` | Recorded data | Same, In-House. |
-| `static/images/qualitative.png` | Recorded data | Qualitative results figure of the paper (Fig. 3). |
+| `static/images/qualitative.png` | Recorded data | Qualitative results figure of the paper (`figures/Figure 3 qualitative 2 (single-column, 680×409).pdf`). |
 | `static/videos/online/policy.mp4` | Real robot | Franka moving to the configurations the learned policy picks, with an inset of the estimate converging over the 8 steps. 16:9. |
 | `static/videos/online/ours.mp4` | Real robot | One camera placement, learned policy, 8 steps. |
 | `static/videos/online/structured.mp4` | Real robot | Same placement, scripted circular trajectory. |
 | `static/videos/online/checkerboard.mp4` | Real robot | Same placement, ChArUco routine. |
-| `static/images/online_steps.png` | Real robot | Median ADD over steps plot (`figures/active_real_v3.pdf` or latest). |
+| `static/images/online_steps.png` | Real robot | Median ADD over steps plot (`figures/Online calibration, real robot (0.55-column, 408×282).pdf`). |
 | `static/images/ablation.png` | Analysis | Ablation and test-time scaling figure (`figures/Ablation and scaling (single-column, 680×291).pdf`). |
 | `static/videos/summary.mp4` | Video Summary | Summary video, 2-4 min, 16:9, with audio. The "Video" button scrolls here and plays it. |
 
