@@ -11,23 +11,28 @@ Videos: H.264 MP4, muted (except the summary), ideally under ~20 MB each
 Images: PNG or JPG about 2000 px wide; paper figures can be exported from their PDFs
 (`pdftoppm -png -r 300 -singlefile fig.pdf out`).
 
+Paper figures are already exported into `static/images/` (`teaser.png`, `pipeline.png`,
+`qualitative.png`, `online_steps.png`, `ablation.png`); re-export them if the figures change.
+
+Still missing:
+
 | Path | Section | What |
 | --- | --- | --- |
-| `static/videos/teaser.mp4` | Top | Teaser, 10-20 s, 16:9: the arm moves through ordinary configurations while the rendered robot under the current estimate snaps onto the observed depth points. Plays once, then the page shows `teaser.png`. |
-| `static/images/teaser.png` | Top | Fig. 1 of the paper (`figures/heck_fig1.pdf`). Also used as the link-preview image. |
-| `static/images/pipeline.png` | Method | Fig. 2 of the paper (`figures/Pipeline v5 (double-column, 1360×342).pdf`). |
+| `static/videos/compare/checkerboard.mp4` | Checkerboard vs. HECK | Checkerboard routine at one showcase camera placement, 8 steps, board in the gripper. 16:9, sped up. Use the same placement and framing for all three videos, synced if possible; pick one where HECK succeeds and the checkerboard struggles. |
+| `static/videos/compare/structured.mp4` | Checkerboard vs. HECK | Same placement, scripted circular trajectory. |
+| `static/videos/compare/ours.mp4` | Checkerboard vs. HECK | Same placement, configurations chosen by the learned policy; ideally an inset of the estimate converging on the depth points. |
+| `static/images/compare/checkerboard.png` | Checkerboard vs. HECK | Robot model under the checkerboard's final estimate overlaid on the camera image or depth points at that placement, with its ADD. 16:9. |
+| `static/images/compare/structured.png` | Checkerboard vs. HECK | Same, structured motion's final estimate. |
+| `static/images/compare/ours.png` | Checkerboard vs. HECK | Same, HECK's final estimate. |
 | `static/videos/verification.mp4` | Method | Explainer animation: several candidate transforms fit the first view; wrong ones drift off the observed points as the arm moves, leaving one. |
 | `static/videos/offline/droid.mp4` | Recorded data | DROID-100 episode: robot model under the running estimate (beige) over the observed points (purple), refining over frames. 4:3 or square. |
 | `static/videos/offline/robokeygen.mp4` | Recorded data | Same, RoboKeyGen. |
 | `static/videos/offline/inhouse.mp4` | Recorded data | Same, In-House. |
-| `static/images/qualitative.png` | Recorded data | Qualitative results figure of the paper (`figures/Figure 3 qualitative 2 (single-column, 680×409).pdf`). |
-| `static/videos/online/policy.mp4` | Real robot | Franka moving to the configurations the learned policy picks, with an inset of the estimate converging over the 8 steps. 16:9. |
-| `static/videos/online/ours.mp4` | Real robot | One camera placement, learned policy, 8 steps. |
-| `static/videos/online/structured.mp4` | Real robot | Same placement, scripted circular trajectory. |
-| `static/videos/online/checkerboard.mp4` | Real robot | Same placement, ChArUco routine. |
-| `static/images/online_steps.png` | Real robot | Median ADD over steps plot (`figures/Online calibration, real robot (0.55-column, 408×282).pdf`). |
-| `static/images/ablation.png` | Analysis | Ablation and test-time scaling figure (`figures/Ablation and scaling (single-column, 680×291).pdf`). |
-| `static/videos/summary.mp4` | Video Summary | Summary video, 2-4 min, 16:9, with audio. The "Video" button scrolls here and plays it. |
+| `static/videos/teaser.mp4` | Top | *Optional.* Teaser, 10-20 s, 16:9: the arm moves through ordinary configurations while the rendered robot snaps onto the observed depth. Plays once, then shows `teaser.png`. Without it the page shows `teaser.png` directly, with no placeholder. |
+
+Colors: match the paper's figures. HECK and observed points are purple (`#995bc6`), the robot
+model is beige (`#e5dac6`), and in comparisons checkerboard is orange (`#e8bc95`) and structured
+motion green (`#93bea6`).
 
 Other things still open in `index.html` (search for `TODO`):
 

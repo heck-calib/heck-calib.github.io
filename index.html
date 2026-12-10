@@ -40,10 +40,6 @@
           <img class="quick-icon-img" src="static/icons/pdf.svg" alt="" aria-hidden="true">
           <span>Paper</span>
         </a>
-        <a class="quick-btn" href="#video" id="video-link">
-          <img class="quick-icon-img" src="static/icons/video.svg" alt="" aria-hidden="true">
-          <span>Video</span>
-        </a>
         <!-- TODO: link the code repository once it is public; then drop quick-btn-disabled and the soon label. -->
         <a class="quick-btn quick-btn-disabled" href="#" title="Coming soon" aria-disabled="true">
           <img class="quick-icon-img" src="static/icons/code.svg" alt="" aria-hidden="true">
@@ -57,8 +53,8 @@
 
       <!-- Teaser (lead visual): plays once at 1x when scrolled into view, then swaps to the static teaser image (main.js). -->
       <figure>
-        <video id="teaser-video" muted playsinline preload="auto"
-               data-asset="Teaser video (about 10-20 s, muted, 16:9): a fixed camera watches the arm move through ordinary configurations, while the rendered robot model under the current estimate snaps onto the observed depth points. When it ends the page shows static/images/teaser.png (Fig. 1 of the paper)."
+        <video id="teaser-video" muted playsinline preload="auto" data-optional
+               data-asset="Teaser video (about 10-20 s, muted, 16:9): a fixed camera watches the arm move through ordinary configurations, while the rendered robot model under the current estimate snaps onto the observed depth points. Optional: while it is missing the page shows static/images/teaser.png (Fig. 1 of the paper)."
                data-aspect="16 / 9">
           <source src="static/videos/teaser.mp4" type="video/mp4">
         </video>
@@ -150,6 +146,103 @@
         </div>
       </div>
 
+      <!-- ================= COMPARISON ON A REAL ROBOT ================= -->
+      <div class="tagline" id="comparison">Checkerboard vs. HECK on a Real Robot</div>
+      <div class="section">
+        <p>
+          We compare three ways to calibrate the same camera on a Franka arm, at 25 ZED&nbsp;2i camera
+          placements. Each method starts from the same configuration and gets the same budget of 8 calibration
+          steps, each moving the arm and adding a frame. DROID's calibration routine supplies the reference.
+        </p>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-card compare-checkerboard">
+          <div class="compare-name">Checkerboard</div>
+          <div class="compare-kind">Classic hand-eye calibration</div>
+          <dl class="compare-how">
+            <dt>Needs</dt><dd>A ChArUco board held in the gripper, and RGB images.</dd>
+            <dt>Motion</dt><dd>A predefined trajectory that keeps the board facing the camera.</dd>
+            <dt>Estimate</dt><dd>Hand-eye calibration from detected board corners. Fails when the board is not detected in enough views.</dd>
+          </dl>
+          <video class="gallery-video" muted playsinline loop preload="metadata"
+                 data-asset="Checkerboard routine at the showcase camera placement: the arm moves through the 8 steps with the board in the gripper. Same placement and framing as the other two videos in this row; sped up and synced if possible."
+                 data-aspect="16 / 9">
+            <source src="static/videos/compare/checkerboard.mp4" type="video/mp4">
+          </video>
+          <img src="static/images/compare/checkerboard.png"
+               data-asset="Result at the showcase placement: the robot model under the checkerboard's final estimate overlaid on the camera image or depth points, with its ADD."
+               data-aspect="16 / 9"
+               alt="Robot model under the checkerboard estimate overlaid on the camera view.">
+          <div class="compare-stats">
+            <div><b>2.34</b><span>median ADD (cm)</span></div>
+            <div><b>61.3</b><span>AUC (%)</span></div>
+            <div><b>40%</b><span>below 2&nbsp;cm</span></div>
+          </div>
+        </div>
+        <div class="compare-card compare-structured">
+          <div class="compare-name">Structured Motion</div>
+          <div class="compare-kind">Our estimator, scripted motion</div>
+          <dl class="compare-how">
+            <dt>Needs</dt><dd>Depth images, joint configurations, and the robot model. No board.</dd>
+            <dt>Motion</dt><dd>A fixed circular trajectory of the gripper, the same at every placement.</dd>
+            <dt>Estimate</dt><dd>The HECK estimator, verifying candidates across the visited configurations.</dd>
+          </dl>
+          <video class="gallery-video" muted playsinline loop preload="metadata"
+                 data-asset="Structured motion at the showcase camera placement: the scripted circular trajectory over the 8 steps. Same placement and framing as the other two videos."
+                 data-aspect="16 / 9">
+            <source src="static/videos/compare/structured.mp4" type="video/mp4">
+          </video>
+          <img src="static/images/compare/structured.png"
+               data-asset="Result at the showcase placement: the robot model under structured motion's final estimate overlaid on the camera image or depth points, with its ADD."
+               data-aspect="16 / 9"
+               alt="Robot model under the structured-motion estimate overlaid on the camera view.">
+          <div class="compare-stats">
+            <div><b>1.79</b><span>median ADD (cm)</span></div>
+            <div><b>59.9</b><span>AUC (%)</span></div>
+            <div><b>60%</b><span>below 2&nbsp;cm</span></div>
+          </div>
+        </div>
+        <div class="compare-card compare-ours">
+          <div class="compare-name">HECK (Ours)</div>
+          <div class="compare-kind">Our estimator, learned motion</div>
+          <dl class="compare-how">
+            <dt>Needs</dt><dd>Depth images, joint configurations, and the robot model. No board.</dd>
+            <dt>Motion</dt><dd>A policy trained in simulation picks each next configuration from the current estimate.</dd>
+            <dt>Estimate</dt><dd>Candidates verified across configurations, updated after every frame.</dd>
+          </dl>
+          <video class="gallery-video" muted playsinline loop preload="metadata"
+                 data-asset="HECK at the showcase camera placement: the configurations chosen by the learned policy over the 8 steps, ideally with an inset of the estimate converging on the depth points. Same placement and framing as the other two videos."
+                 data-aspect="16 / 9">
+            <source src="static/videos/compare/ours.mp4" type="video/mp4">
+          </video>
+          <img src="static/images/compare/ours.png"
+               data-asset="Result at the showcase placement: the robot model under HECK's final estimate overlaid on the camera image or depth points, with its ADD."
+               data-aspect="16 / 9"
+               alt="Robot model under the HECK estimate overlaid on the camera view.">
+          <div class="compare-stats">
+            <div><b>1.49</b><span>median ADD (cm)</span></div>
+            <div><b>77.9</b><span>AUC (%)</span></div>
+            <div><b>76%</b><span>below 2&nbsp;cm</span></div>
+          </div>
+        </div>
+      </div>
+      <p class="figure-caption compare-caption">
+        Videos and overlays show one camera placement. Numbers are over all 25 placements after 8 steps: median ADD,
+        AUC@10&nbsp;cm, and the fraction of placements calibrated below 2&nbsp;cm.
+      </p>
+
+      <figure class="figure-chart">
+        <img src="static/images/online_steps.png" style="background:#fff;"
+             data-asset="Median ADD over calibration steps on the real robot (figures/Online calibration, real robot (0.55-column, 408x282).pdf) exported as PNG."
+             data-aspect="408 / 282"
+             alt="Median ADD over calibration steps for the learned policy, structured motion, and checkerboard.">
+        <p class="figure-caption">
+          <b>Calibration over steps.</b> Median ADD over 25 camera placements on a real Franka arm. The learned
+          policy converges faster than structured motion and checkerboard. No method produces an estimate at
+          step&nbsp;1.
+        </p>
+      </figure>
+
       <!-- ================= OFFLINE CALIBRATION ================= -->
       <div class="tagline" id="offline">Calibrating Recorded Data</div>
       <div class="section">
@@ -223,83 +316,6 @@
         </p>
       </figure>
 
-      <!-- ================= ONLINE CALIBRATION ================= -->
-      <div class="tagline" id="online">Online Calibration on a Real Robot</div>
-      <div class="section">
-        <p>
-          With live control of the arm, HECK chooses where to move it next. We test a simulation-trained policy
-          on a Franka arm under 25 ZED&nbsp;2i camera placements. Each method starts from the same configuration
-          and takes 8 calibration steps, each moving the arm and adding a frame. <i>Structured motion</i> uses the
-          same estimator on a scripted circular trajectory, and <i>Checkerboard</i> uses a ChArUco routine with
-          the same number of steps.
-        </p>
-      </div>
-      <div class="result-summary-row">
-        <div class="usecase-video video-item">
-          <video class="gallery-video usecase-demo" muted playsinline loop preload="metadata"
-                 data-asset="Real-robot online calibration: the Franka moves to the configurations chosen by the learned policy, with an inset of the estimate converging on the depth points over the 8 steps."
-                 data-aspect="16 / 9">
-            <source src="static/videos/online/policy.mp4" type="video/mp4">
-          </video>
-        </div>
-        <figure class="result-table-wrap">
-          <table class="result-table">
-            <thead>
-              <tr><th>Method</th><th>ADD&nbsp;&darr;</th><th>AUC&nbsp;&uarr;</th><th>&lt;2&nbsp;cm&nbsp;&uarr;</th></tr>
-            </thead>
-            <tbody>
-              <tr><td>Checkerboard</td><td>2.34</td><td>61.3</td><td>40</td></tr>
-              <tr><td>Structured motion</td><td>1.79</td><td>59.9</td><td>60</td></tr>
-              <tr class="is-ours"><td>HECK (Ours)</td><td>1.49</td><td>77.9</td><td>76</td></tr>
-            </tbody>
-          </table>
-          <p class="figure-caption">
-            Results over 25 camera placements after 8 steps: median ADD (cm), AUC@10&nbsp;cm (%), and the
-            fraction of placements below 2&nbsp;cm (%).
-          </p>
-        </figure>
-      </div>
-
-      <div class="video-gallery-section" id="gallery-section-online">
-        <div class="video-grid">
-          <div class="video-item">
-            <video class="gallery-video" muted playsinline loop preload="metadata"
-                   data-asset="One camera placement, learned policy: robot motion over the 8 steps (same placement in all three videos of this row, synced if possible)."
-                   data-aspect="16 / 9">
-              <source src="static/videos/online/ours.mp4" type="video/mp4">
-            </video>
-            <p class="item-caption"><b>HECK policy.</b> Selects informative configurations</p>
-          </div>
-          <div class="video-item">
-            <video class="gallery-video" muted playsinline loop preload="metadata"
-                   data-asset="Same camera placement, structured motion: the scripted circular trajectory over the 8 steps."
-                   data-aspect="16 / 9">
-              <source src="static/videos/online/structured.mp4" type="video/mp4">
-            </video>
-            <p class="item-caption"><b>Structured motion.</b> Scripted circular trajectory</p>
-          </div>
-          <div class="video-item">
-            <video class="gallery-video" muted playsinline loop preload="metadata"
-                   data-asset="Same camera placement, checkerboard: the ChArUco routine over the 8 steps."
-                   data-aspect="16 / 9">
-              <source src="static/videos/online/checkerboard.mp4" type="video/mp4">
-            </video>
-            <p class="item-caption"><b>Checkerboard.</b> ChArUco routine, same number of steps</p>
-          </div>
-        </div>
-      </div>
-
-      <figure class="figure-chart">
-        <img src="static/images/online_steps.png" style="background:#fff;"
-             data-asset="Median ADD over calibration steps on the real robot (the paper's online-calibration plot, figures/Online calibration, real robot (0.55-column, 408x282).pdf) exported as PNG."
-             data-aspect="408 / 282"
-             alt="Median ADD over calibration steps for the learned policy, structured motion, and checkerboard.">
-        <p class="figure-caption">
-          <b>Online calibration over steps.</b> Median ADD over 25 camera placements on a real Franka arm. The
-          learned policy converges faster than structured motion and checkerboard.
-        </p>
-      </figure>
-
       <!-- ================= ANALYSIS ================= -->
       <div class="tagline" id="analysis">Analysis</div>
       <div class="section">
@@ -322,16 +338,6 @@
           of initial candidates.
         </p>
       </figure>
-
-      <!-- ================= VIDEO SUMMARY ================= -->
-      <div class="tagline" id="video">Video Summary</div>
-      <div class="main-video-container">
-        <video id="summary-video" controls playsinline preload="metadata"
-               data-asset="Narrated or captioned summary video (2-4 min, 16:9, H.264 MP4 under about 100 MB)."
-               data-aspect="16 / 9">
-          <source src="static/videos/summary.mp4" type="video/mp4">
-        </video>
-      </div>
 
       <!-- ================= ACKNOWLEDGEMENT ================= -->
       <!-- TODO: add acknowledgements (funding, compute, people) or delete this section.

@@ -1,6 +1,7 @@
 // Assets that are not on the server yet are replaced by a labeled placeholder box.
 // Every <img> or <video> with a data-asset attribute is checked; the attribute holds
-// the description shown in the placeholder (see ASSETS.md).
+// the description shown in the placeholder (see ASSETS.md). An element marked
+// data-optional is removed instead.
 function assetPath(el) {
   if (el.tagName === 'VIDEO') {
     const source = el.querySelector('source');
@@ -30,7 +31,9 @@ async function checkAssets() {
     const path = assetPath(el);
     try {
       const response = await fetch(path, { method: 'HEAD' });
-      if (!response.ok) replaceWithPlaceholder(el, path);
+      if (response.ok) return;
+      if (el.hasAttribute('data-optional')) el.remove();
+      else replaceWithPlaceholder(el, path);
     } catch (error) {
       // Opened from file:// or offline: leave the element alone.
     }
@@ -99,31 +102,8 @@ function initBibtexCopy() {
   });
 }
 
-// "Video" button: scroll to the summary video and play it with sound.
-function initVideoLink() {
-  const videoLink = document.getElementById('video-link');
-  const videoHeader = document.getElementById('video');
-  if (!videoLink || !videoHeader) return;
-  videoLink.addEventListener('click', async (event) => {
-    event.preventDefault();
-    videoHeader.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    history.pushState(null, '', '#video');
-    const summaryVideo = document.getElementById('summary-video');
-    if (!summaryVideo || summaryVideo.tagName !== 'VIDEO') return;
-    summaryVideo.muted = false;
-    summaryVideo.volume = 1.0;
-    summaryVideo.currentTime = 0;
-    try {
-      await summaryVideo.play();
-    } catch (error) {
-      console.warn('Video playback was blocked by the browser:', error);
-    }
-  });
-}
-
 document.addEventListener('DOMContentLoaded', async () => {
   initBibtexCopy();
-  initVideoLink();
   await checkAssets();
   initGalleryVideos();
   initTeaser();
