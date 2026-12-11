@@ -42,34 +42,48 @@ def classify(depth, sim, part, k, base_to_camera, table_z):
     return labels, distance
 
 
-def sample_spatial(xyz, count, pitches, rng, *, labels=None, distance=None):
-    """Use distinct 3D cells when possible; sample original points, never cell centers."""
+def voxel_sample(xyz, pitch, order):
+    cells = np.floor(xyz[order] / pitch).astype(np.int32)
+    return order[np.unique(cells, axis=0, return_index=True)[1]]
+
+
+def sample_spatial(xyz, count, pitches, rng):
+    """Even 3D coverage, capped at count; only return indices of input samples."""
     if len(xyz) <= count:
         return np.arange(len(xyz))
-    order = np.argsort(distance, kind='stable') if distance is not None else rng.permutation(len(xyz))
+    order = rng.permutation(len(xyz))
     for pitch in pitches:
-        cells = np.floor(xyz[order] / pitch).astype(np.int32)
-        unique = order[np.unique(cells, axis=0, return_index=True)[1]]
-        if len(unique) >= count:
-            break
-    if len(unique) < count:
-        rest = np.setdiff1d(order, unique, assume_unique=True)
-        unique = np.r_[unique, rng.choice(rest, count - len(unique), replace=False)]
-    if labels is None:
-        return rng.choice(unique, count, replace=False)
-    # Small wrist parts need a finer grid than the full arm. These quotas
-    # retain existing returns, including sparse camera returns at this angle.
-    reserved = []
-    for part, quota in ((2, 170), (3, 38), (4, 70)):
-        group = np.flatnonzero(labels == part)
-        ranks = None if distance is None else distance[group]
-        selected = sample_spatial(xyz[group], min(quota, len(group)),
-                                  (.004, .003, .002, .001), rng, distance=ranks)
-        reserved.append(group[selected])
-    fixed = np.concatenate(reserved)
-    rest = np.setdiff1d(unique, fixed, assume_unique=True)
-    return np.r_[fixed, rng.choice(rest, count - len(fixed), replace=False)]
+        chosen = voxel_sample(xyz, pitch, order)
+        if len(chosen) >= count:
+            return rng.choice(chosen, count, replace=False)
+    return chosen
 
+
+def sample_robot(xyz, parts, distance, rng):
+    """Same pitch for every part, at most one observed point in each cell."""
+    # Keep the closest match in each cell. If a small component would drop out,
+    # promote a few of its existing cells (no extra points in any cell).
+    order = np.argsort(distance, kind='stable')
+    pitch = .016
+    site = np.floor(xyz / pitch).astype(np.int32)
+    best = voxel_sample(xyz, pitch, order)
+    cell = {tuple(site[i]): i for i in best}
+    for part in (2, 3, 4):
+        needed = 4 - np.count_nonzero(parts[best] == part)
+        if needed > 0:
+            for i in order[parts[order] == part]:
+                key = tuple(site[i])
+                if parts[cell[key]] == 1:
+                    cell[key] = i
+                    needed -= 1
+                    if needed == 0:
+                        break
+    chosen = np.fromiter(cell.values(), dtype=np.intp)
+    if len(chosen) > 1850:
+        # Coarsen an unusually large scene without changing the wrist spacing
+        # relative to any other part: thin from the same pool of spatial cells.
+        chosen = rng.choice(chosen, 1850, replace=False)
+    return chosen
 
 def sample_measured(depth, k, labels, distance, region):
     """One consistent observed sample: robot first, then sparse surroundings."""
@@ -77,8 +91,7 @@ def sample_measured(depth, k, labels, distance, region):
     y, x = np.where(labels != 0)
     robot = backproject(k, np.c_[x, y], depth[y, x])
     components = labels[y, x]
-    chosen = sample_spatial(robot, 1850, (.006, .005, .0035, .0025, .0015), rng,
-                            labels=components, distance=distance[y, x])
+    chosen = sample_robot(robot, components, distance[y, x], rng)
     x0, y0, x1, y1 = region
     z = depth[y0:y1, x0:x1]
     close = cv2.dilate((labels != 0).astype('uint8'), WRIST_KERNEL)

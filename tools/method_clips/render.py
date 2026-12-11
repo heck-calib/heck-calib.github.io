@@ -30,6 +30,9 @@ BLUE_DARK = '#2c577d'
 BLUE_LIGHT = '#e0edf8'
 BEIGE = '#e5dac6'
 BEIGE_DARK = '#5f513d'
+OBSERVED = '#995bc6'
+OBSERVED_DARK = '#793fa5'
+OBSERVED_PALE = '#cbb6dc'
 INK = '#242127'
 MUTED = '#57505d'
 NEAR = '#f2f6fb'
@@ -288,7 +291,7 @@ class Motion:
         xyz = depth_xyz(d[y, x], self.K, pts)
         rng = np.random.default_rng(7)
         fg, bg = np.flatnonzero(component > 0), np.flatnonzero(component == 0)
-        robot = sample_spatial(xyz[fg], 2350, (.005, .0035, .0025, .0015), rng, labels=component[fg])
+        robot = sample_spatial(xyz[fg], 2250, (.013, .010, .008, .006), rng)
         other = sample_spatial(xyz[bg], 950, (.022, .015, .01, .005), rng)
         choice = np.r_[fg[robot], bg[other]]
         self.p = pts[choice]
@@ -363,10 +366,10 @@ class Motion:
             arrow(im, axorig, end, '#9a8da3', 2, 10)
         mark(im, origin, VIOLET)
         px = lerp(p0, p3, u)
-        points(im, px[~self.robot], 1., '#b6c7d9', size=1.65, clip=b)
+        points(im, px[~self.robot], 1., OBSERVED_PALE, size=1.45, clip=b)
         lumin = np.clip((self.xyz[self.robot, 2]-.45)/.70, 0, 1)
-        color = palette(lumin, '#2f6ea5', '#77aad2')
-        points(im, px[self.robot], 1., color, size=1.7, clip=b)
+        color = palette(lumin, OBSERVED_DARK, '#ad78d0')
+        points(im, px[self.robot], 1., color, size=1.45, clip=b)
         return im
 
     def stages(self):
@@ -374,17 +377,22 @@ class Motion:
                     lambda x:self.project_frame(smooth(x))]
 
 
-def tint(arr, low=VIOLET, high=LIGHT, alpha=.55):
-    l = (arr[..., :3]/255).mean(-1)
-    im = Image.fromarray(np.dstack([palette(l, low, high), (arr[..., 3] * alpha).astype(np.uint8)]))
-    return im
+def beige_robot(arr, alpha=1., lighter=False, outline=False):
+    """Keep the render's shading; make the wrist silhouette read over light panels."""
+    intensity = np.clip((arr[..., :3].mean(-1) - 74) / 172, 0, 1)
+    colors = palette(intensity, '#83715a' if not lighter else '#95836d', '#efe4ce')
+    mask = arr[..., 3] > 0
+    if outline:
+        edge = mask & ~cv2.erode(mask.astype('uint8'), np.ones((3, 3), 'uint8')).astype(bool)
+        colors[edge] = lerp(colors[edge], rgb('#8c7b63'), .64).astype('uint8')
+    return Image.fromarray(np.dstack([colors, (arr[..., 3] * alpha).astype('uint8')]))
 
 
 class Candidates:
     def __init__(self, m, d, observed):
         self.dirs = m['views'][:, :3, 3].copy()
         self.dirs /= np.linalg.norm(self.dirs, axis=1, keepdims=True)
-        self.demo = [Image.fromarray(a) for a in d['demo']]
+        self.demo = [beige_robot(a, outline=True) for a in d['demo']]
         self.n_views = len(d['view_ids'])
         self.selected = d['view_ids']
         self.rolls = d['roll_deg']
@@ -400,9 +408,9 @@ class Candidates:
         self.tiles = []
         for j,a in enumerate(d['pool']):
             tile = Image.new('RGB',(w,h),'#f9f8fa')
-            p = tint(a, low=VIOLET, high=PURPLE if j%2==0 else LIGHT, alpha=1)
+            p = beige_robot(a, lighter=j%2==1)
             tile.paste(p, mask=p.getchannel('A'))
-            points(tile, self.cloud[::3], 1., '#92b6d6', size=1.95, clip=scene)
+            points(tile, self.cloud[::3], 1., '#a777c7', size=1.7, clip=scene)
             self.tiles.append(tile)
 
     def draw_sphere(self, im, chosen):
@@ -460,7 +468,7 @@ class Candidates:
         mesh = self.demo[chosen]
         shot.paste(mesh,mask=mesh.getchannel('A'))
         mark(shot,self.center,VIOLET,10)
-        points(shot, self.cloud, 1., '#6499c6', size=1.6)
+        points(shot, self.cloud, 1., OBSERVED, size=1.35)
         box_img(im,shot,dest)
         for j in range(self.n_views):
             disc(im,(825+j*30,652),8 if j==chosen else 5, VIOLET if j==chosen else LIGHT)
@@ -506,9 +514,10 @@ class Refine:
         self.pair_a = r['predicted']
         self.pair_b = r['observed']
         self.mesh_renders = r['predicted_rgba']
+        detail = beige_robot(r['wrist_rgba'], outline=True)
+        self.wrist_detail = detail.crop(alpha_bbox(detail))
         self.robot_uv = project(observed['robot'], m['K'])
         self.background_uv = project(observed['background'], m['K'])
-        self.component = observed['components']
         self.robot_z = observed['robot'][:, 2]
         self.it = r['iters']
         h, w = self.obs.shape
@@ -525,17 +534,22 @@ class Refine:
         return ((uv >= -.5) & (uv < 159.5)).all(axis=1)
 
     def observed_points(self, im, j, area, scale=1.):
-        # All measured dots are composited on top of the model, with wrist
-        # features last. Reuse exactly these sites from shot to shot.
+        # Composite measured robot dots over both the model and the background.
+        # Reuse the same sampled points, clipping only to the crop.
         bg = self.background_uv[self.inside_crop(j, self.background_uv)]
-        points(im, rect_to(bg, self.roi, area), 1., '#c2d1df', size=1.3*scale, clip=area)
+        points(im, rect_to(bg, self.roi, area), 1., '#d2c4de', size=1.03*scale, clip=area)
         visible = self.inside_crop(j, self.robot_uv)
-        for is_wrist, size in ((False, 1.7), (True, 2.1)):
-            ix = visible & ((self.component > 1) == is_wrist)
-            shade = np.clip((self.robot_z[ix]-.46)/.48, 0, 1)
-            color = palette(shade, '#28639b', '#6297bf')
-            points(im, rect_to(self.robot_uv[ix], self.roi, area), 1., color,
-                   size=size*scale, clip=area)
+        shade = np.clip((self.robot_z[visible]-.46)/.48, 0, 1)
+        color = palette(shade, OBSERVED_DARK, '#ad79d0')
+        points(im, rect_to(self.robot_uv[visible], self.roi, area), 1., color,
+               size=1.22*scale, clip=area)
+
+    def wrist_inset(self, im):
+        # The profile of the open jaws stays identifiable even in iterations
+        # whose predicted depth sees the two fingers down the same ray.
+        inset = (306, 198, 507, 374)
+        rr(im, inset, 16, '#faf7f0', '#d9cbb8', 2)
+        contain(im, self.wrist_detail, inset, 9)
 
     def predicted_points(self, im, j, area):
         # Quiet, purpose-made back-projection of the predicted crop for the
@@ -553,10 +567,13 @@ class Refine:
         rr(im, (32,113,545,675), 23, PANEL, EDGE)
         rr(im, (573,113,1248,675), 23, PANEL, EDGE)
         swatch(im,(62,153),'Predicted depth',BEIGE, BEIGE_DARK, 37)
-        swatch(im,(62,424),'Observed depth',BLUE, BLUE_DARK, 37)
+        swatch(im,(62,424),'Observed depth',OBSERVED, VIOLET, 37)
         layouts = [(147,188,427,372),(147,457,427,641)]
         if crop:
             layouts = [(180,181,399,391),(180,449,399,661)]
+        if cloud:
+            layouts[0] = (62,181,281,391)
+            self.wrist_inset(im)
         for n, co in enumerate(layouts):
             display = (self.frame_pr[j],self.frame_ob[j])[n] if crop else (self.pred[j],self.obs_preview)[n]
             box_img(im,display,co,12)
@@ -570,10 +587,8 @@ class Refine:
         if cloud:
             pill(im,(597,154),f'Iteration {self.it[j]}', 40)
             dst = (600,209,1222,638)
-            robot = subarr(self.mesh_renders[j], self.roi).copy()
-            color = robot[..., :3].astype(np.float32)
-            robot[..., :3] = np.rint(lerp(color, rgb('#fff5df'), .40)).astype(np.uint8)
-            box_img(im, Image.fromarray(robot), dst, 12)
+            robot = subarr(self.mesh_renders[j], self.roi)
+            box_img(im, beige_robot(robot, outline=True), dst, 12)
             for k in range(len(self.it)):
                 x = 831+k*51
                 if k > 0:
@@ -609,7 +624,7 @@ class Refine:
         keep = self.r['survive']
         for i, src in enumerate(thumbs):
             opacity = 1. if keep[i] else 1. - .89*smooth(x)
-            img = tint(src, low=VIOLET, high=LIGHT, alpha=opacity)
+            img = beige_robot(src, alpha=opacity, outline=True)
             img = img.crop(alpha_bbox(Image.fromarray(src)))
             xx = 62+i*237
             rr(im,(xx,220,xx+209,542),20, WHITE, LIGHT if keep[i] else EDGE, 3)

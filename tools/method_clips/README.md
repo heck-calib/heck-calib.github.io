@@ -68,14 +68,17 @@ and the 6 MB size limit, and writes `clips.json` with sizes and durations.
   The clip shows selected iterations and kept/pruned candidates with the
   FR3 + Robotiq display geometry and measured depth, not the network input
   tensors.
-- `observed_display.npz`: a fixed set of 1,850 robot and 730 background
-  depth returns, sampled in 3D cells. Robot samples must be near the visible
-  reference render (2.8 cm for the arm, 5 cm for the gripper, bracket and
-  wrist camera) and above the tabletop band. The reference render identifies
-  components, but supplies no points. The refiner clips the same sample to
-  each crop and layers the blue robot points on top of the beige candidate
-  and the lighter background. The back-projection view and candidate clip
-  reuse that observed robot sample. Depth holes are not filled.
+- `observed_display.npz`: fixed robot and background depth samples. Each robot
+  point comes from a different 1.6 cm 3D cell, with the same spacing on the arm
+  and the wrist assembly. Robot samples must be near the visible reference
+  render (2.8 cm for the arm, 5 cm for the gripper, bracket and wrist camera)
+  and above the tabletop band. The reference render identifies components but
+  supplies no points. The refiner clips the sample to each crop and layers
+  small purple dots above the beige prediction and lighter background points.
+  A beige side-view inset of the same recorded gripper opening shows the
+  Robotiq linkages when the recording camera views them edge-on. The
+  back-projection view and candidate clip reuse the observed robot sample.
+  Depth holes are not filled.
 - `pool_*.npz`: the fixed candidate transforms, birth, raw geometric/learned
   scores, per-frame median/MAD-normalized scores, across-frame medians,
   ranks, fused leaderboard and adopted estimate at each update. Results in the
@@ -105,7 +108,8 @@ The candidate-generation clip uses the website's FR3/Robotiq display rig
 centroid-seeding calculation; each highlighted viewing direction and roll is
 read from the real rotation grid. The small multiples use persisted initial
 transforms after swept-box alignment or translation perturbation. The camera
-is pulled back for display without changing these transforms.
+is pulled back for display without changing these transforms. Beige candidate
+meshes and purple measured points match the palette of the overview figure.
 
 **Display geometry vs. estimator geometry.** The clips render the FR3 and
 Robotiq 2F-85 used in the experiment, with the same rig as the website viewer

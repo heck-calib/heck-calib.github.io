@@ -67,6 +67,8 @@ def main():
         part = (4 if 'c_housing' in parents else 3 if 'm_bracket' in parents else
                 2 if 'g_base_mount' in parents else 1)
         parts_by_vertex.append(np.full(len(m.vertices), part, dtype=np.uint8))
+    gripper = bpy.data.objects['g_base']
+    gripper_frames = []
     grip_table = np.asarray(kin['gripper']['samples_closed_to_open'])
     for q, amount in zip(frames, opening, strict=True):
         sample = amount * (len(grip_table) - 1)
@@ -84,8 +86,10 @@ def main():
             node.location = Vector(j['rest_pos']) + rest @ (pivot - (turn @ pivot))
         bpy.context.view_layer.update()
         parts = []
+        world_to_base = root.matrix_world.inverted()
+        gripper_frames.append(np.array(world_to_base @ gripper.matrix_world))
         for o in meshes:
-            m = root.matrix_world.inverted() @ o.matrix_world
+            m = world_to_base @ o.matrix_world
             p = np.empty(len(o.data.vertices) * 3, dtype=np.float32)
             o.data.vertices.foreach_get('co', p)
             matrix = np.array(m)
@@ -94,7 +98,7 @@ def main():
     np.savez_compressed(args.out, vertices=np.stack(vertices), faces=np.concatenate(faces),
                         colors=np.concatenate(colors).astype(np.uint8),
                         opening=np.asarray(opening), geometry='FR3 + Robotiq 2F-85',
-                        component=np.concatenate(parts_by_vertex))
+                        component=np.concatenate(parts_by_vertex), gripper_frame=np.stack(gripper_frames))
 
 
 if __name__ == '__main__':
