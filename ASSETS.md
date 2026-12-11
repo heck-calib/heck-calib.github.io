@@ -13,6 +13,22 @@ Images: PNG or JPG about 2000 px wide; paper figures can be exported from their 
 
 Paper figures are already exported into `static/images/` (`teaser.png`, `pipeline.png`); re-export them if the figures change.
 
+### To do: redraw Figs. 1 and 2 with the Robotiq 2F-85
+
+The robots in Fig. 1 (`teaser.png`) and Fig. 2 (`pipeline.png`) have the Franka Hand. Our real robot
+has a Robotiq 2F-85, and the animations and interactive demo on this page already show it, so please
+re-render both figures to match:
+
+1. Re-render every robot in both figures with the FR3 + Robotiq 2F-85. The page's own model,
+   `static/scene/lab.glb` with joints in `static/scene/kinematics.json`, can be used for this
+   (loading example: `tools/method_clips/scene_mesh.py`). Keep the poses, layout, labels and colors.
+2. Leave the "Training Data Synthesis" panel of Fig. 1 as it is: the networks are trained on the
+   Franka Hand.
+3. Update the figures in the paper too (`figures/heck_fig1.pdf` and
+   `figures/Pipeline v5 (double-column, 1360x342).pdf`), so the paper and the page stay the same.
+4. Export both to `static/images/teaser.png` and `static/images/pipeline.png` with the command above.
+   Do this before making the animated versions (`teaser.mp4`, `pipeline.mp4`) listed below.
+
 The analysis charts (median ADD over steps, ablation, number of candidates) are drawn natively
 from `static/data/charts.json`, with hover tooltips. Edit the numbers there. Two
 open items for the collaborator are marked `COLLABORATOR TODO` in that file:

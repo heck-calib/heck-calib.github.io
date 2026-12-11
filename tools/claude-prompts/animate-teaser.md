@@ -13,6 +13,9 @@ through ordinary configurations. No calibration target or real training data is 
 - The vector original is `figures/heck_fig1.pdf` in the paper's Overleaf project. Ask me for it, or
   for the layered design source, if you need sharper layers than the PNG gives.
 
+Check the gripper first: the robots must have the Robotiq 2F-85 of our real robot, not the Franka Hand
+(see "To do: redraw Figs. 1 and 2" in `ASSETS.md`). If the figure still shows the Franka Hand, stop and tell me. The "Training Data Synthesis" panel keeps the Franka Hand, which the networks are trained on.
+
 The figure has three panels:
 1. "Hand-Eye Calibration from Kinematics": the robot model (beige) with the observed point cloud
    (purple), a depth image from the camera, and the HECK pill linking "Estimation" (purple camera)

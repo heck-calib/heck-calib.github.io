@@ -16,6 +16,9 @@ configurations, and the robot model. The figure's caption in the paper:
 - The vector original is `figures/Pipeline v5 (double-column, 1360×342).pdf` in the paper's Overleaf
   project. Ask me for it, or for the layered design source, if you need sharper layers.
 
+Check the gripper first: the robots must have the Robotiq 2F-85 of our real robot, not the Franka Hand
+(see "To do: redraw Figs. 1 and 2" in `ASSETS.md`). If the figure still shows the Franka Hand, stop and tell me.
+
 ## Storyboard (propose changes before rendering if something reads better)
 1. (0-5 s) Left panel, "Pose Refinement and Scoring": a candidate T_i (robot model, beige, with
    purple points offset) passes through the Refiner f_theta; the correction delta-T moves it to the
