@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { OrbitControls } from './vendor/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from './vendor/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/examples/jsm/libs/meshopt_decoder.module.js';
 import { METHODS, fetchJSON, normalizeStream, normalizeIndex, checkerboardMatteZoom } from './stream.js';
@@ -25,28 +24,6 @@ function makeOpticalCamera(k, matrix) {
   c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
   applyMatrix(c, matrix);
   return c;
-}
-
-function makeFrustum(k) {
-  const z = .38;
-  const corner = (x, y) => new THREE.Vector3((x - k.cx) * z / k.fx, (y - k.cy) * z / k.fy, z).applyMatrix4(CV_TO_VIEW);
-  const corners = [corner(-.5, -.5), corner(k.width - .5, -.5), corner(k.width - .5, k.height - .5), corner(-.5, k.height - .5)];
-  const origin = new THREE.Vector3();
-  const rays = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(corners.flatMap(c => [origin, c])),
-    new THREE.LineBasicMaterial({ toneMapped: false, transparent: true, opacity: .87 }));
-  const rim = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(corners),
-    new THREE.LineBasicMaterial({ toneMapped: false }));
-  const fillGeo = new THREE.BufferGeometry().setFromPoints(corners).setIndex([0, 1, 2, 0, 2, 3]);
-  const fill = new THREE.Mesh(fillGeo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide,
-    transparent: true, opacity: .10, depthWrite: false, toneMapped: false }));
-  const rig = new THREE.Group();
-  rig.add(rays, rim, fill);
-  rig.setColor = ({ color, ink }) => {
-    rays.material.color.setHex(ink);
-    rim.material.color.setHex(ink);
-    fill.material.color.setHex(color);
-  };
-  return rig;
 }
 
 function depthSampler(renderer, scene, camera, k) {
@@ -178,28 +155,6 @@ function addLighting(scene) {
   scene.add(fill);
 }
 
-function makeStand(cameraModel) {
-  // The stand is schematic. Position its post under the camera shoe, on the
-  // schematic worktop when over it, on the floor otherwise.
-  const shoe = cameraModel.localToWorld(new THREE.Vector3(.06, -.025, .015));
-  const overCart = Math.abs(shoe.x + .045) < .42 && Math.abs(shoe.z) < .367;
-  const overTable = Math.abs(shoe.x - 1.035) < .52 && Math.abs(shoe.z + .09) < .54;
-  const worktop = overCart || overTable;
-  const floor = overCart ? 0 : overTable ? -.115 : -.76;
-  const h = shoe.y - floor;
-  if (h < .04) return;
-  const mat = new THREE.MeshStandardMaterial({ color: 0x3b4346, roughness: .69 });
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(.014, .014, h, 24), mat);
-  const foot = new THREE.Mesh(new THREE.BoxGeometry(worktop ? .16 : .26, .019, worktop ? .125 : .26), mat);
-  post.position.set(shoe.x, floor + h / 2, shoe.z);
-  foot.position.set(shoe.x, floor + .0095, shoe.z);
-  post.castShadow = foot.castShadow = true;
-  post.receiveShadow = foot.receiveShadow = true;
-  const stand = new THREE.Group();
-  stand.add(post, foot);
-  return stand;
-}
-
 export async function mountCalibration(root) {
   const ui = name => root.querySelector(`[data-cal="${name}"]`);
   const panel = root.querySelector('.cal-panel');
@@ -220,7 +175,7 @@ export async function mountCalibration(root) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
   const canvas = renderer.domElement;
-  canvas.tabIndex = 0;
+  canvas.setAttribute('aria-label', 'Calibration scene from the fixed camera.');
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   let model, kin, placementIndex, first, initialStream;
   async function readStream(url) {
@@ -275,7 +230,7 @@ export async function mountCalibration(root) {
     obj.layers.enable(ROBOT_DEPTH);
     obj.castShadow = true;
   }
-  external.traverse(obj => { if (obj.isMesh) obj.castShadow = true; });
+  external.visible = false; // the scene is always seen through this camera
   model.updateWorldMatrix(true, true);
   const computeADD = surfaceSampler(robotMeshes.filter(obj => !occluders.has(obj)));
   const setRobotPose = buildRig(droid, kin);
@@ -287,19 +242,6 @@ export async function mountCalibration(root) {
   };
   const clouds = makeCloud();
   scene.add(clouds);
-  const orbital = new THREE.PerspectiveCamera(28, 1, .025, 25);
-  const orbit = new OrbitControls(orbital, canvas);
-  orbit.enableDamping = true;
-  orbit.dampingFactor = .13;
-  orbit.maxPolarAngle = Math.PI * .535;
-  orbit.minDistance = .67;
-  orbit.maxDistance = 4.6;
-  orbit.target.set(.40, .32, -.205);
-  orbital.position.set(2.48, 1.48, 2.16);
-  orbit.update();
-  orbit.listenToKeyEvents(canvas);
-  const cameraAnchor = new THREE.Vector3();
-  const cameraProjection = new THREE.Vector3();
   const estimate = new THREE.Matrix4();
   const startPos = new THREE.Vector3(), endPos = startPos.clone(), pos = startPos.clone();
   const startRot = new THREE.Quaternion(), endRot = startRot.clone(), rot = startRot.clone();
@@ -307,7 +249,7 @@ export async function mountCalibration(root) {
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const buttons = [...root.querySelectorAll('[data-method]')];
   const slider = root.querySelector('#cal-step');
-  const playButton = ui('play'), viewButton = ui('view'), backdropButton = ui('backdrop');
+  const playButton = ui('play');
   const speedSelect = ui('speed'), placementSelect = ui('placement');
   const adds = ui('add'), addLabel = ui('add-label');
   const offScreen = document.createElement('small');
@@ -317,11 +259,10 @@ export async function mountCalibration(root) {
   adds.after(offScreen);
   const projection = new THREE.Matrix4(), cropProjection = new THREE.Matrix4(), cloudClip = new THREE.Matrix4();
   const homogeneous = new THREE.Vector4();
-  const matteZoom = new Map();
-  let stream, optical, inverseTrue, frustum, readDepth, stand, method, selected;
-  let current, index = 0, playing = false, nextAt = 0, cameraView = true, wantsPhoto = true;
+  const matteZoom = new Map(), photos = new Map();
+  let stream, optical, inverseTrue, readDepth, method, selected;
+  let current, index = 0, playing = false, nextAt = 0, photosFor = null, photoFailed = false, lastZoom = 1;
   let active = !('IntersectionObserver' in window), inFrame = active, autoplay = !reduceMotion.matches;
-  let backdropPreference = null;
   let transition = null, dirtyPose = true, frame = 0, width = 1, height = 1;
   let nextSample = 0, lastCloud = null, dirtyView = true, lastMeasurement = null;
   let placementToken = 0, hasFrame = false;
@@ -347,26 +288,8 @@ export async function mountCalibration(root) {
     return null;
   }
 
-  function controlView() {
-    viewButton.textContent = cameraView ? 'Orbit view' : 'View from camera';
-    viewButton.setAttribute('aria-pressed', String(!cameraView));
-    orbit.enabled = !cameraView;
-    external.visible = !cameraView;
-    if (stand) stand.visible = !cameraView;
-    if (frustum) frustum.visible = !cameraView && Boolean(current?.matrix);
-    canvas.classList.toggle('cal-camera-view', cameraView);
-    stage.classList.toggle('cal-optical-stage', cameraView);
-    canvas.setAttribute('aria-label', cameraView ? 'Calibration scene from the fixed camera.' :
-      'Interactive robot scene. Drag to orbit, scroll or pinch to zoom.');
-    canvas.tabIndex = cameraView ? -1 : 0;
-    renderer.shadowMap.needsUpdate = true;
-    dirtyView = true;
-    requestFrame();
-  }
-
   function setReadout(m) {
     const matrix = m.matrix;
-    frustum.visible = !cameraView && Boolean(matrix);
     clouds.visible = Boolean(matrix);
     const label = matrix && m.add === null ? 'ADD ≈' : 'ADD';
     if (addLabel.textContent !== label) addLabel.textContent = label;
@@ -374,30 +297,32 @@ export async function mountCalibration(root) {
       adds.textContent = 'No estimate yet';
       return;
     }
-    applyMatrix(frustum, matrix);
     applyMatrix(clouds, matrix);
     const add = m.add ?? computeADD(matrix, inverseTrue);
     const text = add >= 100 ? `${(add / 100).toFixed(2)} m` : `${add.toFixed(2)} cm`;
     if (adds.textContent !== text) adds.textContent = text;
   }
 
+  const hasPhotos = () => Object.values(stream.methods).some(steps => steps.some(step => step.rgb));
+
+  function preloadPhotos() {
+    for (const { rgb: url } of stream.methods[method]) if (url && !photos.has(url)) {
+      const img = new Image();
+      img.src = url;
+      photos.set(url, img);
+    }
+  }
+
+  // Keep the previous photograph of this placement on screen until the next one is ready.
   function syncPhoto() {
-    wantsPhoto = backdropPreference ?? true;
-    const hasRGB = stream.methods[method][index].rgb;
     const src = current?.rgb;
-    backdropButton.hidden = !hasRGB;
-    // Orbiting only makes sense in the 3D scene, not over the recorded photograph.
-    viewButton.hidden = cameraView && wantsPhoto && hasRGB;
-    backdropButton.textContent = cameraView && wantsPhoto ? '3D scene' : 'Real image';
-    backdropButton.setAttribute('aria-pressed', String(cameraView && wantsPhoto));
-    if (wantsPhoto && cameraView && src && rgb.dataset.ready !== src && rgb.dataset.requested !== src) {
+    if (src && rgb.dataset.ready !== src && rgb.dataset.requested !== src) {
       rgb.dataset.requested = src;
-      rgb.dataset.ready = '';
       rgb.src = src;
     }
-    const showPhoto = Boolean(wantsPhoto && cameraView && src && rgb.dataset.ready === src);
+    const showPhoto = photosFor === stream && Boolean(rgb.dataset.ready);
     rgb.hidden = photoFrame.hidden = !showPhoto;
-    stage.classList.toggle('cal-with-photo', showPhoto);
+    stage.classList.toggle('cal-with-photo', hasPhotos());
     return showPhoto;
   }
 
@@ -500,7 +425,7 @@ export async function mountCalibration(root) {
       btn.hidden = btn.disabled;
     }
     board.visible = id === 'checkerboard';
-    frustum.setColor(METHODS[id]);
+    preloadPhotos();
     const steps = stream.methods[id];
     const max = steps.length - 1;
     slider.max = max;
@@ -511,27 +436,12 @@ export async function mountCalibration(root) {
     jump(0);
   }
 
-  function disposeVisual(group) {
-    if (!group) return;
-    scene.remove(group);
-    group.traverse(obj => { obj.geometry?.dispose(); obj.material?.dispose(); });
-  }
-
   function selectStream(data, entry) {
     stream = data;
     selected = entry;
     const trueMatrix = cameraMatrix(data.camera.T_base_camera_true);
     const k = data.camera.intrinsics;
     inverseTrue = trueMatrix.clone().invert();
-    applyMatrix(external, trueMatrix);
-    cameraAnchor.set(.06, .021, 0);
-    external.localToWorld(cameraAnchor);
-    disposeVisual(stand);
-    stand = makeStand(external);
-    if (stand) scene.add(stand);
-    disposeVisual(frustum);
-    frustum = makeFrustum(k);
-    scene.add(frustum);
     readDepth?.dispose();
     optical = makeOpticalCamera(k, trueMatrix);
     projection.copy(optical.projectionMatrix);
@@ -548,16 +458,22 @@ export async function mountCalibration(root) {
     }));
     cache.clear();
     matteZoom.clear();
+    photos.clear();
+    photosFor = null;
+    rgb.dataset.ready = rgb.dataset.requested = '';
     lastCloud = null;
     const preferred = method in data.methods ? method : (data.methods.heck ? 'heck' : Object.keys(data.methods)[0]);
     switchMethod(preferred);
-    controlView();
+    renderer.shadowMap.needsUpdate = true;
+    dirtyView = true;
+    requestFrame();
   }
 
   function photoZoom() {
-    if (method !== 'checkerboard') return 1;
-    const url = rgb.currentSrc;
-    if (matteZoom.has(url)) return matteZoom.get(url);
+    if (method !== 'checkerboard') return lastZoom = 1;
+    const url = rgb.dataset.ready;
+    if (url !== rgb.currentSrc) return lastZoom; // the next photograph is still loading
+    if (matteZoom.has(url)) return lastZoom = matteZoom.get(url);
     let zoom = 1;
     try {
       const scratch = document.createElement('canvas');
@@ -571,7 +487,7 @@ export async function mountCalibration(root) {
       // Cross-origin images can be displayed even if pixel access is disallowed.
     }
     matteZoom.set(url, zoom);
-    return zoom;
+    return lastZoom = zoom;
   }
 
   function cloudIsOffScreen(camera) {
@@ -589,44 +505,31 @@ export async function mountCalibration(root) {
 
   function renderMain() {
     const showPhoto = syncPhoto();
-    if (cameraView) {
-      const w = Math.min(width, height * optical.aspect), h = w / optical.aspect;
-      const x = (width - w) / 2, y = (height - h) / 2;
-      const zoom = showPhoto ? photoZoom() : 1;
-      if (showPhoto) {
-        Object.assign(photoFrame.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
-        rgb.style.transform = `scale(${zoom})`;
-      }
-      optical.projectionMatrix.multiplyMatrices(cropProjection.makeScale(zoom, zoom, 1), projection);
-      optical.projectionMatrixInverse.copy(optical.projectionMatrix).invert();
-      // Over the photograph, the transparent canvas is only a backdrop mask.
-      // Draw the robot and board as one opaque, depth-tested foreground so
-      // neither hidden geometry nor the photographed fingers can ghost through.
-      // The schematic room does not occlude the measured backdrop.
-      lab.visible = !showPhoto;
-      renderer.setClearColor(0x393939, showPhoto ? 0 : 1);
-      renderer.clear();
-      renderer.setClearColor(0xd8d5ce, showPhoto ? 0 : 1);
-      renderer.setViewport(x, y, w, h);
-      renderer.setScissor(x, y, w, h);
-      renderer.setScissorTest(true);
-      renderer.render(scene, optical);
-      renderer.setScissorTest(false);
-      renderer.setViewport(0, 0, width, height);
-      lab.visible = true;
-    } else {
-      renderer.setClearColor(0xd8d5ce, 1);
-      renderer.render(scene, orbital);
+    const w = Math.min(width, height * optical.aspect), h = w / optical.aspect;
+    const x = (width - w) / 2, y = (height - h) / 2;
+    const zoom = showPhoto ? photoZoom() : 1;
+    if (showPhoto) {
+      Object.assign(photoFrame.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+      rgb.style.transform = `scale(${zoom})`;
     }
-    offScreen.hidden = !cloudIsOffScreen(cameraView ? optical : orbital);
-    const label = ui('camera-label');
-    cameraProjection.copy(cameraAnchor).project(orbital);
-    label.hidden = cameraView || Math.abs(cameraProjection.x) > .88 || Math.abs(cameraProjection.y) > .84 ||
-      cameraProjection.z > 1 || cameraProjection.z < -1;
-    if (!label.hidden) {
-      label.style.left = `${50 + cameraProjection.x * 50}%`;
-      label.style.top = `calc(${50 - cameraProjection.y * 50}% - 9px)`;
-    }
+    optical.projectionMatrix.multiplyMatrices(cropProjection.makeScale(zoom, zoom, 1), projection);
+    optical.projectionMatrixInverse.copy(optical.projectionMatrix).invert();
+    // Over the photograph, the transparent canvas is only a backdrop mask.
+    // Draw the robot and board as one opaque, depth-tested foreground so
+    // neither hidden geometry nor the photographed fingers can ghost through.
+    // The schematic room does not occlude the measured backdrop.
+    lab.visible = !hasPhotos();
+    renderer.setClearColor(0x393939, showPhoto ? 0 : 1);
+    renderer.clear();
+    renderer.setClearColor(hasPhotos() ? 0x393939 : 0xd8d5ce, showPhoto ? 0 : 1);
+    renderer.setViewport(x, y, w, h);
+    renderer.setScissor(x, y, w, h);
+    renderer.setScissorTest(true);
+    renderer.render(scene, optical);
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, width, height);
+    lab.visible = true;
+    offScreen.hidden = !cloudIsOffScreen(optical);
   }
 
   function draw(t) {
@@ -662,11 +565,10 @@ export async function mountCalibration(root) {
       dirtyPose = false;
       nextSample = t + 38;
     }
-    if (!cameraView) orbit.update();
     if (dirtyView) {
       renderMain();
       dirtyView = false;
-      if (!hasFrame) {
+      if (!hasFrame && (photosFor === stream || photoFailed || !hasPhotos())) {
         hasFrame = true;
         ui('poster').hidden = true;
         ui('loading').hidden = true;
@@ -680,9 +582,6 @@ export async function mountCalibration(root) {
     width = Math.max(1, stage.clientWidth);
     height = Math.max(1, stage.clientHeight);
     renderer.setSize(width, height, false);
-    orbital.aspect = width / height;
-    orbital.fov = orbital.aspect < 1.5 ? 36 : 28;
-    orbital.updateProjectionMatrix();
     dirtyView = true;
     requestFrame();
   }
@@ -709,22 +608,6 @@ export async function mountCalibration(root) {
     if (playing) setPlaying(false);
     else beginPlaying();
   });
-  viewButton.disabled = false;
-  viewButton.addEventListener('click', () => {
-    userPause();
-    cameraView = !cameraView;
-    controlView();
-  });
-  backdropButton.addEventListener('click', () => {
-    userPause();
-    backdropPreference = !(cameraView && wantsPhoto);
-    if (!cameraView) {
-      cameraView = true;
-      controlView();
-    }
-    dirtyView = true;
-    requestFrame();
-  });
   speedSelect.addEventListener('change', () => {
     userPause();
     if (transition?.samples && transition.pausedAt !== null) {
@@ -734,17 +617,15 @@ export async function mountCalibration(root) {
     }
   });
   rgb.addEventListener('load', () => {
+    if (rgb.currentSrc !== rgb.dataset.requested) return;
     rgb.dataset.ready = rgb.currentSrc;
+    photosFor = stream;
     dirtyView = true;
     requestFrame();
   });
   rgb.addEventListener('error', () => {
     rgb.dataset.ready = '';
-    dirtyView = true;
-    requestFrame();
-  });
-  orbit.addEventListener('start', userPause);
-  orbit.addEventListener('change', () => {
+    photoFailed = true;
     dirtyView = true;
     requestFrame();
   });
@@ -777,7 +658,6 @@ export async function mountCalibration(root) {
     canvas.hidden = true;
     rgb.hidden = photoFrame.hidden = true;
     ui('add-panel').hidden = true;
-    ui('camera-label').hidden = true;
     ui('poster').hidden = false;
     ui('loading').textContent = 'WebGL was interrupted. Reload to restart the scene.';
     ui('loading').hidden = false;
@@ -790,8 +670,7 @@ export async function mountCalibration(root) {
   ui('placement-panel').hidden = !placementIndex && ui('provenance').hidden;
   placementSelect.parentElement.hidden = !placementIndex;
   if (placementIndex) {
-    const fallback = { id: '', label: 'Synthetic example', url: fallbackURL };
-    const options = [...placementIndex.placements, fallback];
+    const options = placementIndex.placements;
     placementSelect.replaceChildren(...options.map(entry => new Option(entry.label, entry.id)));
     placementSelect.value = first?.id ?? '';
     placementSelect.addEventListener('change', async () => {

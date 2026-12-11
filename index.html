@@ -12,11 +12,11 @@
   <meta property="og:type" content="website">
   <meta property="og:image" content="static/images/teaser.png">
   <link rel="stylesheet" href="static/css/style.css?v=20261210181131">
-  <link rel="stylesheet" href="static/scene/scene.css">
+  <link rel="stylesheet" href="static/scene/scene.css?v=20261210203712">
   <script type="importmap">
     {"imports":{"three":"./static/scene/vendor/build/three.module.min.js"}}
   </script>
-  <script defer src="static/scene/lazy.js?v=20261210203213"></script>
+  <script defer src="static/scene/lazy.js?v=20261210203712"></script>
 </head>
 <body>
   <!--
@@ -116,7 +116,7 @@
           </figure>
 
           <section aria-labelledby="method-motion">
-            <h3 id="method-motion">1. Find the robot from depth changes</h3>
+            <h3 id="method-motion">1. Find the robot from motion</h3>
             <p>With the camera and background fixed, HECK compares the first three depth frames to find where the
               robot moved. It back-projects the center of that region using its depth to seed the search in 3D.</p>
             <figure class="loop-figure">
@@ -203,15 +203,14 @@
             <span class="cal-badge" data-cal="synthetic" hidden>Synthetic example data</span>
           </div>
           <div class="cal-stage" data-cal="stage">
-            <img class="cal-poster" data-cal="poster" src="static/scene/poster.webp" loading="lazy" decoding="async"
-                 alt="A beige DROID robot arm and a fixed stereo camera on a workbench in a lab.">
+            <img class="cal-poster" data-cal="poster" src="static/scene/poster.webp?v=20261210203712" loading="lazy" decoding="async"
+                 alt="The robot model drawn over the recorded view from the fixed camera.">
             <img class="cal-rgb" data-cal="rgb" alt="Recorded view from the fixed camera" hidden>
             <p class="cal-loading" data-cal="loading" role="status">Loading interactive scene…</p>
             <div class="cal-add" data-cal="add-panel" hidden>
               <span data-cal="add-label" title="Average distance between the robot model at the estimated and true camera poses">ADD</span>
               <strong data-cal="add">—</strong>
             </div>
-            <span class="cal-fixed" data-cal="camera-label" hidden>Fixed camera</span>
           </div>
           <div class="cal-controls">
             <button type="button" data-cal="play" disabled>Play</button>
@@ -225,8 +224,6 @@
                 <option value="2">2×</option><option value="4">4×</option>
               </select>
             </label>
-            <button type="button" data-cal="view" aria-pressed="false" disabled>Orbit view</button>
-            <button type="button" data-cal="backdrop" aria-pressed="false" hidden>Real image</button>
           </div>
         </div>
         <noscript><p>Enable JavaScript to play the interactive scene.</p></noscript>

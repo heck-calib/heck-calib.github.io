@@ -54,8 +54,9 @@ The JSON above gives the format only; the full nine-frame synthetic example is
   between recorded frames for playback; intermediate poses are illustrative,
   not estimates from the experiment. It does not interpolate across a null estimate.
   Playback autostarts when the viewer comes into view (unless reduced motion
-  is requested), loops with a two-second hold after the final step, and
-  pauses when you use a control or orbit.
+  is requested), loops with a 3.5-second hold after the final step, and
+  pauses when you use a control. Changing the method or placement restarts it
+  from step 0.
 - Optional top-level `path_hz` is a positive number in Hz (default: 30 if
   omitted); `source` is a provenance string; `notes` is an array of strings.
   The UI shows provenance and notes under **Recording notes**.
@@ -108,14 +109,12 @@ The JSON above gives the format only; the full nine-frame synthetic example is
   projection as `camera.intrinsics`. It can be proportionally downscaled;
   preserve the aspect and corresponding pixel centres. If a source capture
   mode uses a different K, reproject it onto the stream K before encoding
-  (use a matte outside the source's coverage). In the default fixed-camera
-  view, the JPEG is the default backdrop when supplied; **3D scene** switches
-  to the schematic lab, and **Real image** switches back. The measured
+  (use a matte outside the source's coverage). The viewer always
+  looks through the fixed camera, with the JPEG as the backdrop; the schematic
+  lab appears only for streams without any `rgb`. The measured
   Checkerboard JPEGs may have a dark coverage matte because their native HD2K
   field of view is narrower. When detected, the viewer makes the same centred
   crop of the photo and 3D projection; the underlying calibration is unchanged.
-  **Orbit view** shows the physical camera and estimated frustum; neither is
-  drawn at the lens in the fixed-camera view.
 - `synthetic` is a **required** boolean, not inferred from the filename or from
   the presence of depth points. Set `true` for fabricated results (including a
   mixed or illustrative stream). Only use `false` for measured calibration
