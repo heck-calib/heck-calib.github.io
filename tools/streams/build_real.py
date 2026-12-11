@@ -8,6 +8,7 @@ import argparse
 import io
 import math
 from pathlib import Path
+import tomllib
 import xml.etree.ElementTree as ET
 
 import mujoco as mj
@@ -18,7 +19,7 @@ from PIL import Image, ImageFilter
 from real_common import (DEFAULT_PLACEMENT, JOINTS, METHODS, POSES, PRIVACY_NOTE, PUBLIC_SOURCE,
                          encode, load, matrix, paper_inputs, require)
 
-W, H, HZ, MAX_POINTS = 1280, 720, 30, 3000
+W, H, HZ = 1280, 720, 30
 # DROID's local Polymetis config supplies the Panda URDF to the timing planner.
 DROID_TIMING_VEL = np.array([2.175] * 4 + [2.610] * 3)
 DROID_HARD_LIMITS = np.array([
@@ -58,17 +59,51 @@ def make_path(method, last, before, after, target, requested, delta):
 
 def import_model(path):
     root = ET.parse(path).getroot()
-    meshdir = path.parent / root.find("compiler").get("meshdir", "")
+    compiler = root.find("compiler")
+    meshdir = path.parent / (compiler.get("meshdir", "") if compiler is not None else "")
     for elem in root.findall("asset/mesh"):
         fname = elem.get("file")
         elem.set("name", elem.get("name", Path(fname).stem))
         elem.set("file", str((meshdir / fname).resolve()))
-    root.find("compiler").attrib.pop("meshdir", None)
+    if compiler is not None:
+        compiler.attrib.pop("meshdir", None)
     return root
 
 
+def attach(parent, name, pos, quat):
+    return ET.SubElement(parent, "body", name=name, pos=" ".join(map(str, pos)), quat=" ".join(map(str, quat)))
+
+
+def attach_wrist_camera(root, flange, robots):
+    """Load the same visual-only DROID parts and mount poses as the browser rig."""
+    recipe = tomllib.loads((robots / "assembled/droid/package.toml").read_text())["composition"]
+    wrist_mount = next(m["pose"] for m in recipe["mounts"] if m["child"] == "mount")
+    mount_path = robots / "parts/mounts/droid_zed_mini_wrist_mount"
+    cam_path = robots / "parts/cameras/zed_mini"
+    wrist = attach(flange, "bracket_at_flange", wrist_mount["position"], wrist_mount["quat"])
+    parts = [("m_", mount_path), ("c_", cam_path)]
+    for prefix, path in parts:
+        part = import_model(path / "model.xml")
+        for el in part.iter():
+            for attr in ("name", "mesh", "material"):
+                if attr in el.attrib:
+                    el.set(attr, prefix + el.get(attr))
+        for b in part.findall("worldbody/body"):
+            for g in list(b.findall("geom")):
+                if g.get("group") != "2":
+                    b.remove(g)
+        root.find("asset").extend(part.find("asset"))
+        if prefix == "m_":
+            wrist.extend(part.find("worldbody"))
+            sensor = tomllib.loads((path / "package.toml").read_text())["interface"]["frames"]["camera_mount"]
+            at = wrist.find(f"body[@name='m_{sensor['link']}']")
+            cam = attach(at, "camera_on_bracket", sensor["pose"][:3], sensor["pose"][3:])
+        else:
+            cam.extend(part.find("worldbody"))
+
+
 class Robot:
-    def __init__(self, menagerie, kin, table_z):
+    def __init__(self, menagerie, kin, table_z, robots=None):
         root = import_model(menagerie / "franka_fr3/fr3.xml")
         gripper = import_model(menagerie / "robotiq_2f85/2f85.xml")
         # Namespace the gripper just as the viewer's DROID composition does.
@@ -84,9 +119,19 @@ class Robot:
         link = root.find(".//body[@name='fr3_link7']")
         site = link.find("site[@name='attachment_site']")
         yaw = np.radians(135 / 2)
-        mount = ET.SubElement(link, "body", name="at_flange", pos=site.get("pos"),
-                              quat=f"{np.cos(yaw)} 0 0 {np.sin(yaw)}")
-        adapter = ET.SubElement(mount, "body", name="at_flange_7mm", pos="0 0 .007")
+        if robots:
+            # The flange is rotated −45° relative to the unrotated Menagerie
+            # attachment site. Use the exact fixed chain exported by the rig.
+            flange_spec, grip_spec, *_ = kin["tcp_chain"]
+            require(flange_spec["parent"] == "fr3_link7" and grip_spec["parent"] == "flange",
+                    "unexpected flange chain")
+            flange = attach(link, "at_flange", flange_spec["rest_pos"], flange_spec["rest_quat_wxyz"])
+            adapter = attach(flange, "at_flange_7mm", grip_spec["rest_pos"], grip_spec["rest_quat_wxyz"])
+            attach_wrist_camera(root, flange, robots)
+        else:
+            mount = ET.SubElement(link, "body", name="at_flange", pos=site.get("pos"),
+                                  quat=f"{np.cos(yaw)} 0 0 {np.sin(yaw)}")
+            adapter = ET.SubElement(mount, "body", name="at_flange_7mm", pos="0 0 .007")
         adapter.extend(gripper.find("worldbody"))
         # Suppress the intentional interface contact only (DROID recipe excludes both).
         for body in ("g_base_mount", "g_base"):
@@ -112,7 +157,12 @@ class Robot:
         self.opt.sitegroup[:] = 0
         self.cam = self.m.camera("zed").id
         self.table = self.m.geom("tabletop").id
-        self.gripper_contact = set(range(self.m.body("g_base_mount").id, self.m.nbody))
+        self.gripper_contact = {i for i in range(self.m.nbody) if self.m.body(i).name.startswith("g_")}
+        self.geom_component = np.zeros(self.m.ngeom, dtype=np.uint8)
+        for i in range(self.m.ngeom):
+            if self.m.geom_group[i] == 2:
+                name = self.m.body(self.m.geom_bodyid[i]).name
+                self.geom_component[i] = 2 if name.startswith("g_") else 3 if name.startswith("m_") else 4 if name.startswith("c_") else 1
         self.flange_id = self.m.site("attachment_site").id
 
     def set_q(self, q, grip):
@@ -150,22 +200,18 @@ class Robot:
         # image centre, in half-pixel window coordinates.
         self.m.cam_intrinsic[self.cam] = k[0, 0], k[1, 1], W/2-k[0, 2]-.5, H/2-k[1, 2]-.5
 
-    def points(self, renderer, depth, rays, q, grip):
+    def surfaces(self, renderer, q, grip):
         self.set_q(q, grip)
+        renderer.enable_depth_rendering()
         renderer.update_scene(self.d, camera=self.cam, scene_option=self.opt)
-        sim = renderer.render()
-        robot = sim < (.99 * self.m.vis.map.zfar * self.m.stat.extent)
-        require(np.any(robot), "robot rendered offscreen; check the GT convention")
-        valid = robot & np.isfinite(depth) & (depth > 0)
-        residual = np.abs(depth - sim)
-        good = valid & (residual <= .02)
-        y, x = np.nonzero(good)
-        z = depth[y, x]
-        xyz = np.column_stack((rays[0][x]*z, rays[1][y]*z, z)).astype('<f4')
-        return xyz, good, robot, {
-            "robot_pixels": int(robot.sum()), "valid_depth_pixels": int(valid.sum()), "inliers": len(xyz),
-            "median_residual_cm": float(np.median(residual[valid])*100) if np.any(valid) else None,
-        }
+        depth = renderer.render()
+        renderer.enable_segmentation_rendering()
+        renderer.update_scene(self.d, camera=self.cam, scene_option=self.opt)
+        seg = renderer.render()
+        ids = seg[..., 0]
+        labels = np.where((ids >= 0) & (seg[..., 1] == mj.mjtObj.mjOBJ_GEOM), self.geom_component[ids], 0)
+        return depth, labels
+
 
 
 def warp_maps(src, dst, shape):
@@ -242,9 +288,13 @@ def add_board_poses(stream, fit):
 
 
 def build(args, inputs, privacy):
+    from fit_board import camera_board_observations, tcp_fk
+    from real_depth import filter_robot_points
+
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
-    robot = Robot(args.menagerie, load(args.kinematics), args.table_z)
+    kin = load(args.kinematics)
+    robot = Robot(args.menagerie, kin, args.table_z, args.robots)
     edited_notes = load(args.notes)
     board_poses = load(args.board_poses) if args.board_poses else {}
     require(not board_poses or set(board_poses) == set(POSES), "incomplete board grasp file")
@@ -257,7 +307,7 @@ def build(args, inputs, privacy):
         args.overlays.mkdir(parents=True, exist_ok=True)
     with mj.Renderer(robot.m, H, W) as renderer:
         renderer.enable_depth_rendering()
-        for p in POSES:
+        for p in args.placements or POSES:
             meta = load(args.data / "experiments" / p / "pose.json")
             require(not meta.get("caveats") or p in edited_notes, f"unsummarized source caveat for {p}")
             notes = list(edited_notes.get(p, []))
@@ -271,7 +321,9 @@ def build(args, inputs, privacy):
                           "T_base_camera_true": t_bc.tolist()}, "joint_names": JOINTS, "methods": {}}
             robot.set_camera(dst, t_bc)
             (out / p).mkdir(exist_ok=True)
-            clouds, frames = [], []
+            points_bytes = 0
+            frames = []
+            axes = {}
             for m, (d, summary, cond, _, poses, adds) in ((m, inputs[p,m]) for m in METHODS):
                 with np.load(d / "episode.npz", allow_pickle=False) as ep:
                     require(np.array_equal(ep["step"][:9].ravel(), np.arange(9)), d)
@@ -285,6 +337,8 @@ def build(args, inputs, privacy):
                                                                 requested[1:]), (d, "requested_target alignment"))
                     rgb, depth = ep["rgb"][:9], ep["depth_m"][:9]
                 require(rgb.shape[1:3] == depth.shape[1:] and rgb.shape[-1] == 3, d)
+                if m == "checkerboard":
+                    axes = {k: t.tolist() for k, t, *_ in camera_board_observations(d, summary, rgb)}
                 steps, run_frames, robot_masks = [], [], []
                 entries = [privacy.get(f"{p}/{m}_{k}", []) for k in range(9)]
                 grip = .12 if m == "checkerboard" else 1.
@@ -295,7 +349,19 @@ def build(args, inputs, privacy):
                     ksrc = np.array(frame["intrinsics"])
                     x, y, valid, rays, warp = warp_maps(ksrc, dst, depth[k].shape)
                     z = np.where(valid, depth[k][np.ix_(y, x)], np.nan)
-                    xyz, mask, silhouette, record = robot.points(renderer, z, rays, q, grip)
+                    sim, groups = robot.surfaces(renderer, q, grip)
+                    silhouette = groups > 0
+                    rng = np.random.default_rng(int(p[-2:])*100 + list(METHODS).index(m)*10 + k)
+                    board = matrix(axes[k]) if m == "checkerboard" and k in axes else None
+                    if m == "checkerboard" and board is None and board_poses:
+                        fit = board_poses[p]
+                        grasp = fit.get("step_board_in_tcp", {}).get(str(k), fit["board_in_tcp"])
+                        board = np.linalg.inv(t_bc) @ tcp_fk(kin, q) @ matrix(grasp)
+                    xyz, labels, pixels, candidates = filter_robot_points(z, rays, sim, groups, dst, t_bc,
+                                                                        args.table_z, rng, board)
+                    require(len(xyz) > 0, (p, m, k, "empty robot cloud"))
+                    record = {"sampled": np.bincount(labels, minlength=5)[1:].tolist(),
+                              "available": candidates.tolist()}
                     flange = frame["robot_state"]["cartesian_position"][:3]
                     qa["max_flange_xyz_error_m"] = max(qa["max_flange_xyz_error_m"],
                         float(np.linalg.norm(robot.d.site_xpos[robot.flange_id] - flange)))
@@ -309,10 +375,12 @@ def build(args, inputs, privacy):
                     run_frames.append((jpath, frame_rgb, protection))
                     if any(entries):
                         robot_masks.append(Image.fromarray(silhouette).resize((960, 540), Image.Resampling.NEAREST))
-                    clouds.append((bpath, xyz))
+                    xyz.tofile(out / bpath)
+                    points_bytes += xyz.nbytes
                     if args.overlays and k == 0:
                         preview = np.array(frame_rgb.resize((W,H)))
-                        preview[mask] = .4*preview[mask] + .6*np.array([50,255,30])
+                        xpix, ypix = pixels.T
+                        preview[ypix, xpix] = .4*preview[ypix, xpix] + .6*np.array([50,255,30])
                         Image.fromarray(preview).resize((640,360)).save(args.overlays / f"{p}_{m}.jpg", quality=85)
                     step = {"q": q.tolist(), "T_base_camera_est": poses[k], "add_cm": adds[k],
                             "points": bpath, "rgb": jpath}
@@ -346,32 +414,25 @@ def build(args, inputs, privacy):
                 notes.append(PRIVACY_NOTE)
             if notes:
                 stream["notes"] = [" ".join(notes)]
-            # Board metadata is visual-only. Its optional presence must not
-            # affect the deterministic RGB encoding or point subsampling.
+            # Don't count the optional board metadata against the JSON size
+            # budget when choosing the amount of background blur.
             stream_bytes = len(encode(stream).encode())
-            # Q80 always. Lower only the background spatial bandwidth enough
-            # to leave a point cloud budget; preserve the foreground detail.
-            min_points = 1000
+            # Q80 always; the point count is fixed before choosing JPEG blur.
             for blur in (0., .70, 1.10, 1.40, 1.70, 2.0, 2.3, 2.6):
                 binaries = [(name, jpg(frame_rgb, protect, blur))
                             for name, frame_rgb, protect in frames]
                 jpg_total = sum(len(b) for _, b in binaries)
-                if jpg_total + stream_bytes + 12 * min_points * len(clouds) <= args.budget:
+                if jpg_total + stream_bytes + points_bytes <= args.budget:
                     break
             qa["background_blur_px"][p] = blur
             for name, binary in binaries:
                 (out / name).write_bytes(binary)
-            max_pts = max(min_points, min(MAX_POINTS, (args.budget-jpg_total-stream_bytes)//(12*len(clouds))))
             if board_poses:
                 add_board_poses(stream, board_poses[p])
+            for k, pose in axes.items():
+                stream["methods"]["checkerboard"]["steps"][k]["board_in_camera"] = pose
             encoded = encode(stream)
-            rng = np.random.default_rng(int(p[-2:]))
-            total = jpg_total + len(encoded.encode())
-            for name, xyz in clouds:
-                if len(xyz) > max_pts:
-                    xyz = xyz[rng.choice(len(xyz), max_pts, replace=False)]
-                xyz.tofile(out / name)
-                total += xyz.nbytes
+            total = jpg_total + points_bytes + len(encoded.encode())
             (out / f"{p}.json").write_text(encoded, encoding="utf-8")
             entry = {"id": p, "label": placement, "stream": f"{p}.json",
                      "final_add_cm": {m: stream["methods"][m]["steps"][-1]["add_cm"] for m in METHODS}}
@@ -379,26 +440,29 @@ def build(args, inputs, privacy):
                 entry["note"] = " ".join(notes)
             index["placements"].append(entry)
             qa["poses_bytes"][p] = total
-            print(p, total, "bytes; point cap", max_pts, "background filter", blur, flush=True)
-    require(set(privacy) == redactions_used, "unrecognized privacy frame key or empty box list")
-    (out / "index.json").write_text(encode(index), encoding="utf-8")
+            print(p, total, "bytes; background filter", blur, flush=True)
+    selected_privacy = {f for f in privacy if f.split("/")[0] in (args.placements or POSES)}
+    require(selected_privacy == redactions_used, "unrecognized privacy frame key or empty box list")
+    if not args.placements:
+        (out / "index.json").write_text(encode(index), encoding="utf-8")
     print(f"Placement assets: {sum(qa['poses_bytes'].values()):,} bytes", flush=True)
     args.qa_report.write_text(encode(qa), encoding="utf-8")
 
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    for opt in ("data", "replay", "paper-model", "output", "menagerie", "kinematics", "privacy", "qa-report", "overlays"):
+    for opt in ("data", "replay", "paper-model", "output", "menagerie", "robots", "kinematics", "privacy", "qa-report", "overlays"):
         cli.add_argument(f"--{opt}", type=Path)
     cli.add_argument("--notes", type=Path, default=Path(__file__).with_name("real_notes.json"))
     cli.add_argument("--board-poses", type=Path, help="Checkerboard grasp estimates from fit_board.py")
+    cli.add_argument("--placements", nargs="+", choices=POSES, help="Build only these placements; leave index untouched")
     cli.add_argument("--metrics-only", action="store_true")
     cli.add_argument("--table-z", type=float, default=-.037)
     cli.add_argument("--budget", type=int, default=1_500_000)
     args = cli.parse_args()
     need = ["data", "replay", "paper_model"]
     if not args.metrics_only:
-        need += ["output", "menagerie", "kinematics", "privacy", "qa_report"]
+        need += ["output", "menagerie", "robots", "kinematics", "privacy", "qa_report"]
     for name in need:
         if getattr(args, name) is None:
             cli.error(f"missing --{name.replace('_','-')}")

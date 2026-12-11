@@ -8,7 +8,7 @@ import cv2
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from real_common import JOINTS, POSES, encode, load, matrix, require, runs
+from real_common import JOINTS, POSES, checkerboard_recognised, encode, load, matrix, require, runs
 
 BOARD_CENTER = np.array([.14, .09, 0.])  # center of printed pattern, at the recorded front face
 
@@ -45,15 +45,21 @@ def board_finder():
     return board
 
 
-def cam_board(rgb, k, board):
+def charuco_detector(k, board):
+    """DROID's detector parameters, with legacy print ordering for the 14×9 target."""
     aruco = cv2.aruco
     params = aruco.CharucoParameters()
     params.cameraMatrix = k
     params.distCoeffs = np.zeros((5, 1), dtype=np.float64)
     params.tryRefineMarkers = True
+    params.minMarkers = 2
     detector_params = aruco.DetectorParameters()
     detector_params.cornerRefinementMethod = aruco.CORNER_REFINE_SUBPIX
-    detector = aruco.CharucoDetector(board, params, detector_params)
+    return aruco.CharucoDetector(board, params, detector_params)
+
+
+def cam_board(rgb, k, board):
+    detector = charuco_detector(k, board)
     pix, ids, _, _ = detector.detectBoard(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY))
     if ids is None or len(ids) < 10:
         return None
@@ -71,6 +77,41 @@ def cam_board(rgb, k, board):
     if rms > .9 or center[2] <= 0. or rot[:, 2] @ center <= 0.:
         return None
     return transform(rot, t.ravel()), rms, len(inliers)
+
+
+def camera_board_observations(run_path, summary, rgb):
+    """Recover a per-image PnP pose for exactly the views accepted by the real run.
+
+    The log stores acceptance and counts, but not camera-from-board transforms.
+    Unlike the TCP fitter's RANSAC, this fit uses all recognised ChArUco corners;
+    a low pixel residual guards the result, including planar PnP corner cases.
+    """
+    cv2.setNumThreads(2)
+    board = board_finder()
+    detector = charuco_detector(np.asarray(summary["intrinsics"]), board)
+    accepted = checkerboard_recognised(summary)
+    require(rgb.shape[:1] == (9,) and rgb.shape[-1] == 3, "expected RGB steps 0–8")
+    for k, image in enumerate(rgb):
+        row = summary["rows"][k]
+        pix, ids, _, _ = detector.detectBoard(cv2.cvtColor(image, cv2.COLOR_RGB2GRAY))
+        n = 0 if ids is None else len(ids)
+        require((n >= summary["board"]["min_corners"]) == (k in accepted),
+                (run_path, k, "detector replay disagrees with recorded recognition", n))
+        if k not in accepted:
+            continue
+        meta = load(run_path / "frames" / f"{k:04d}_meta.json")
+        require(meta["board_detected"] and n == row["charuco_corners"] == meta["charuco_corners"],
+                (run_path, k, "detector replay corner count differs", n))
+        ksrc = np.asarray(meta["intrinsics"])
+        obj, img = board.matchImagePoints(pix, ids)
+        ok, rv, t = cv2.solvePnP(obj, img, ksrc, None, flags=cv2.SOLVEPNP_ITERATIVE)
+        require(ok, (run_path, k, "could not recover the accepted board pose"))
+        rot = cv2.Rodrigues(rv)[0]
+        center = rot @ BOARD_CENTER + t.ravel()
+        errors = np.linalg.norm(cv2.projectPoints(obj, rv, t, ksrc, None)[0]-img, axis=2)
+        require(center[2] > 0 and rot[:, 2] @ center > 0 and np.sqrt(np.mean(errors**2)) < 1.5,
+                (run_path, k, "poor native board pose fit"))
+        yield k, transform(rot, t.ravel()), obj.reshape(-1, 3), img.reshape(-1, 2), ids.ravel(), ksrc
 
 
 def centered(pose):

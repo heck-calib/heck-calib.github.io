@@ -1,6 +1,7 @@
 # HECK real-robot streams
 
-These tools build and validate the 25 DROID/FR3 trajectories for the HECK website.
+These tools build and validate the paper’s 25 DROID/FR3 placements.
+The website plays back Placement 14.
 Use copies of the datasets and stage the result **outside** the website until RGB
 review and validation are complete. None of these tools interact with hardware.
 
@@ -22,6 +23,10 @@ review and validation are complete. None of these tools interact with hardware.
 - `MENAGERIE` is the locally available MuJoCo Menagerie directory with both
   `franka_fr3/` and `robotiq_2f85/`. Use the scene's `kinematics.json` for its
   gripper linkage lookup; this keeps the sampled finger geometry consistent.
+- `ROBOTS` is the UniEnv robots asset library root, with
+  `assembled/droid/package.toml`, `parts/mounts/droid_zed_mini_wrist_mount/`,
+  and `parts/cameras/zed_mini/`. The wrist meshes are for depth segmentation,
+  not collision QA.
 
 From the website root, with these input variables set (use absolute input and
 scratch paths):
@@ -44,14 +49,14 @@ micromamba run -n unienv-sim python -B tools/streams/fit_board.py \
 # The full build always runs the first gate again.
 micromamba run -n unienv-sim python -B tools/streams/build_real.py \
   --data "$DATA" --replay "$REPLAY" --paper-model "$PAPER_MODEL" \
-  --menagerie "$MENAGERIE" --kinematics static/scene/kinematics.json \
+  --menagerie "$MENAGERIE" --robots "$ROBOTS" --kinematics static/scene/kinematics.json \
   --privacy tools/streams/real_rgb_redactions.json --output "$WORK/staged-release" \
   --board-poses "$WORK/board-poses.json" --qa-report "$WORK/qa.json" --overlays "$WORK/qa-overlays"
 
 micromamba run -n unienv-sim python -B tools/streams/validate_real.py \
   --streams "$WORK/staged-release" --data "$DATA" --paper-model "$PAPER_MODEL" \
   --arm-model "$MENAGERIE/franka_fr3/fr3.xml" --kinematics static/scene/kinematics.json \
-  --board-poses "$WORK/board-poses.json"
+  --robots "$ROBOTS" --board-poses "$WORK/board-poses.json"
 node tools/scene/check.mjs
 ```
 
@@ -60,6 +65,24 @@ builder prints the MuJoCo, NumPy and Pillow versions and paths. Use the
 existing `unienv-sim` environment without modifying it. QA reports/overlays are
 work products, not public assets; only the validated stream directory is copied
 into `static/scene/streams/real/`.
+
+Use `--placements pose_14` with the builder or validator for the site's
+single placement. A subset build does not write `index.json`; a subset
+validation checks each included ADD score but does not compute cohort medians.
+To refresh depth alone without rewriting JPEGs or JSON, stage the binaries with
+`refresh_depth.py`:
+
+```sh
+micromamba run -n unienv-sim python -B tools/streams/refresh_depth.py \
+  --data "$DATA" --streams static/scene/streams/real \
+  --menagerie "$MENAGERIE" --robots "$ROBOTS" --kinematics static/scene/kinematics.json \
+  --poses pose_14 --output "$WORK/new-clouds" --qa-report "$WORK/depth-qa.json" \
+  --overlays "$WORK/depth-overlays"
+```
+
+Point the validator at the original stream JSON directory, and add
+`--placements pose_14 --depth-bins "$WORK/new-clouds"` to validate staged bins
+before copying them.
 
 ## What is recorded and what is reconstructed
 
@@ -90,13 +113,17 @@ into `static/scene/streams/real/`.
   depth data; the centre of dark near-base surface samples was −39 mm).
   Results check the arm and gripper, not the held board, cable loop, or wrist
   camera. This is kinematic replay QA, not a real-robot safety certificate.
-- A robot-only MuJoCo depth render at true pose gates real pixels (≤20 mm
-  depth difference). The 720p processing view uses the HECK intrinsics;
-  checkerboard native HD2K and any intrinsics variations are mapped into that
-  view. Depth uses nearest lookup and xyz of the original pixel ray; invalid
-  and out-of-view depth is excluded. Points are deterministic subsamples of
-  actual measurements, float32 LE `(right, down, forward)` metres, not mesh
-  vertices. The board, wrist camera and cable are not intentionally included.
+- Depth filtering uses the browser-matched robot geometry, including the DROID
+  flange orientation, wrist bracket and wrist camera. A slightly expanded
+  visible silhouette and a 3-D distance to the visible model surface (28 mm for
+  the arm and 50 mm for wrist components) keep candidate pixels local to the
+  robot. Near-table returns, points behind nearer robot surfaces and returns
+  on or behind the held board are rejected. The 720p processing view uses the
+  HECK intrinsics; native HD2K and intrinsics variations are mapped into that
+  view by nearest-pixel lookup. XYZ is back-projected from the original recorded
+  pixel ray; invalid returns are never filled. Deterministic 3-D voxel
+  subsampling keeps up to 2,000 measured points with coverage reserved for wrist
+  components. Output is float32 LE `(right, down, forward)` metres.
 - The RGB frames use the same view and are 960×540, progressive Q80 JPEG. The
   out-of-coverage area is matte, not synthesized. An adaptive low-pass limited
   mainly to the background reduces JPEG size while preserving arm and board

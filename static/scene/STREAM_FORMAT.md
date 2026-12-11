@@ -107,8 +107,11 @@ The JSON above gives the format only; the full nine-frame synthetic example is
 - `points`, optional URL string, points to a headerless **little-endian float32**
   binary file: interleaved `x,y,z` tuples in **metres in the OpenCV camera frame**,
   12 bytes per point. Include only segmented robot points, not the table, walls
-  or board; do not pretransform to the base/estimated frame. Relative URLs are
-  resolved against the JSON file. Cross-origin URLs must allow CORS. For larger
+  or board; do not pretransform to the base/estimated frame. The measured
+  Placement 14 files have 2,000 depth samples per frame, including the visible
+  gripper, wrist camera and bracket where the external camera returned depth.
+  Missing sensor measurements are not filled. Relative URLs are resolved
+  against the JSON file. Cross-origin URLs must allow CORS. For larger
   clouds the viewer strides to at most 60,000 points; nonfinite and nonpositive
   depth samples are ignored. When no file is provided, during glides, and if a
   file fails to load, points are rendered from the true camera using the visual

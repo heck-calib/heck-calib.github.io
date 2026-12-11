@@ -10,7 +10,7 @@ import numpy as np
 METHODS = {"checkerboard": "checkerboard", "structured": "neural_circular", "heck": "ours"}
 JOINTS = [f"fr3_joint{i}" for i in range(1, 8)]
 POSES = [f"pose_{i:02d}" for i in range(1, 26)]
-DEFAULT_PLACEMENT = "pose_17"
+DEFAULT_PLACEMENT = "pose_14"
 PUBLIC_SOURCE = ("Recorded on a real Franka FR3 with a ZED 2i camera. Motion between recorded steps is reconstructed; "
                  "Checkerboard images were reprojected to the common camera view.")
 PRIVACY_NOTE = "People in the background were replaced with the empty background from another frame of the same run."
@@ -45,6 +45,30 @@ def runs(data):
         require(parts == (pose, method, row["run"]) and row["run"].startswith("run_"), row)
         selected[pose, method] = data / "experiments" / Path(*parts)
     return selected
+
+
+def checkerboard_recognised(summary):
+    """The real run's accepted per-image detections, not the cumulative hand-eye estimates."""
+    rows = summary["rows"]
+    require(len(rows) >= 9, "missing Checkerboard frames")
+    accepted = []
+    for k, row in enumerate(rows):
+        detected = row["board_detected"]
+        require(row["step"] == k and isinstance(detected, bool) and
+                detected == (row["charuco_corners"] >= summary["board"]["min_corners"]),
+                (k, "Checkerboard detection/threshold mismatch"))
+        if detected:
+            accepted.append(k)
+        require(row["views_so_far"] == len(accepted), (k, "Checkerboard view count mismatch"))
+    require(summary["views_detected"] == len(accepted), "Checkerboard final view count mismatch")
+    return [k for k in accepted if k <= 8]
+
+
+def jpeg_camera_matrix(intrinsics):
+    """Pixel-centre-aware intrinsics for the released 960 x 540 photograph."""
+    sx, sy = 960 / intrinsics["width"], 540 / intrinsics["height"]
+    return np.array([[sx*intrinsics["fx"], 0, (intrinsics["cx"]+.5)*sx-.5],
+                     [0, sy*intrinsics["fy"], (intrinsics["cy"]+.5)*sy-.5], [0, 0, 1.]])
 
 
 def matrix(value):
