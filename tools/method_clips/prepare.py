@@ -19,6 +19,8 @@ from depthcalib.crop_clamped import compute_crop_window_tf_batch_protocol
 from depthcalib.fp_utils import make_mesh_tensors, nvdiffrast_render
 from depthcalib.mesh_from_qpos import MeshComputer, ROBOT_PRESETS
 
+from depth_points import classify, sample_measured
+
 
 def poses_t(x):
     return torch.as_tensor(np.asarray(x, np.float32), device='cuda')
@@ -27,21 +29,6 @@ def poses_t(x):
 def color8(rgb, depth):
     return np.concatenate([np.uint8(np.clip(rgb, 0, 1) * 255),
                            (np.asarray(depth) > 0)[..., None].astype(np.uint8) * 255], axis=-1)
-
-
-def backproject_pairs(rendered, observed, transforms, k):
-    """Sample each display crop in camera coordinates, preserving depth in metres."""
-    rng = np.random.default_rng(19)
-    points = np.full((len(rendered), 2, 1600, 3), np.nan, dtype=np.float32)
-    for i, pair in enumerate(zip(rendered, observed, strict=True)):
-        rays = np.linalg.inv(transforms[i] @ k)
-        for j, d in enumerate(pair):
-            y, x = np.where(np.isfinite(d) & (d > .001))
-            idx = rng.choice(len(y), min(len(y), points.shape[2]), replace=False)
-            x, y = x[idx], y[idx]
-            direction = np.c_[x, y, np.ones(len(x))] @ rays.T
-            points[i, j, :len(x)] = direction * (d[y, x, None] / direction[:, 2:])
-    return points
 
 
 def far_sample(rotations, first, n):
@@ -61,6 +48,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('dump', type=Path)
     p.add_argument('scene_mesh', type=Path)
+    p.add_argument('--table-z', type=float, default=-.037, help='table height in robot-base metres')
     p.add_argument('--score-step', type=int, help='1-based replay update to illustrate; default: latest with leader adopted')
     a = p.parse_args()
     d = np.load(a.dump / 'motion.npz')
@@ -105,11 +93,11 @@ def main():
         x = compute_crop_window_tf_batch_protocol(pts=m.vertices, H=H, W=W, poses=k, K=K,
                                                   crop_ratio=1.2, out_size=(160, 160), mesh_diameter=diameter,
                                                   mesh_centroid=m.centroid, crop_mode=mode)
-        _, render = raster(ts, mt)
+        color, render = raster(ts, mt)
         r = kt.warp_perspective(poses_t(render)[:, None], x, (160, 160), mode='nearest', align_corners=False)
         o = kt.warp_perspective(poses_t(depth[i])[None, None].expand(len(ts), -1, -1, -1), x,
                                 (160, 160), mode='nearest', align_corners=False)
-        return render, r[:, 0].cpu().numpy(), o[:, 0].cpu().numpy(), x.cpu().numpy()
+        return render, r[:, 0].cpu().numpy(), o[:, 0].cpu().numpy(), x.cpu().numpy(), color8(color, render)
 
     m0 = selection_mesh.compute_trimesh(joints[0])
     v0, vt = vmesh(0)
@@ -132,10 +120,34 @@ def main():
     pool_show = np.array([hero, *rng.choice(wrong, min(2, len(wrong)), replace=False),
                           *rng.choice(good, 2, replace=False)])
     ri = np.array([0, 1, 3, 6, len(steps) - 1])
-    rd, rc, oc, xf = pair(0, steps[ri, hero], v0, vt, 'clamped')
-    points = backproject_pairs(rc, oc, xf, K)
+    rd, rc, oc, xf, rgba = pair(0, steps[ri, hero], v0, vt, 'clamped')
+
+    # The recorded reference transform is only a display classification aid.
+    # Rasterized component IDs never supply measured-depth values.
+    part = poses_t(display['component'])
+    labels_by_frame = []
+    for i in range(int(d['init_frames'])):
+        _, mt = vmesh(i) if i else (v0, vt)
+        mt = dict(mt, vertex_color=(part / 4)[:, None].expand(-1, 3).contiguous())
+        color, zref, _ = nvdiffrast_render(K=K, H=H, W=W, ob_in_cams=poses_t(d['gt'][None]),
+                                            glctx=gl, mesh_tensors=mt, use_light=False)
+        segmentation = np.rint(color[0, ..., 0].cpu().numpy() * 4).astype('uint8')
+        labels, distance = classify(depth[i], zref[0].cpu().numpy(), segmentation,
+                                    K, d['gt'], a.table_z)
+        labels_by_frame.append(labels)
+        if i == 0:
+            # Restrict the background budget to the image area the refiner
+            # panel visits, not the surrounding recording outside that view.
+            yy, xx = np.where((rd > .001).any(axis=0) | (labels != 0))
+            region = (max(0, int(xx.min())-82), max(0, int(yy.min())-40),
+                      min(W, int(xx.max())+83), min(H, int(yy.max())+100))
+            robot, parts, background = sample_measured(depth[i], K, labels, distance, region)
+    print('Display sample [arm, gripper, bracket, camera]:', np.bincount(parts, minlength=5)[1:].tolist(),
+          '; background:', len(background))
+    np.savez_compressed(a.dump / 'observed_display.npz', robot=robot, components=parts,
+                        background=background, init_components=np.stack(labels_by_frame))
     np.savez_compressed(a.dump / 'refine_display.npz', hero=hero, iters=ri, full_depth=rd,
-                        predicted=rc, observed=oc, crop_xf=xf, points=points, geometry=geometry,
+                        predicted=rc, observed=oc, crop_xf=xf, predicted_rgba=rgba, geometry=geometry,
                         pool_show=pool_show, survive=saved[pool_show], total=candidates,
                         survivors=int(saved.sum()))
 
@@ -221,7 +233,7 @@ def main():
     crop_res, crop_for, crop_back, crop_map = [], [], [], []
     for i in use_frames:
         mesh, mt = vmesh(i)
-        pred, c, o, x = pair(i, pool['poses'][cand], mesh, mt, None)
+        pred, c, o, x, _ = pair(i, pool['poses'][cand], mesh, mt, None)
         res = np.where((c > .001) & (o > .001), np.abs(c - o), np.nan)
         crop_res.append(res)
         print(f'Frame {i+1}: display median residuals [A, B] (cm) '

@@ -45,7 +45,7 @@ python tools/method_clips/replay.py "$EPISODE" "$DUMP" --refiner "$REFINER" --sc
 # Back in the scratch GPU environment:
 python tools/method_clips/prepare.py "$DUMP" "$DUMP/display_mesh.npz"
 
-# CPU only: Python with NumPy, OpenCV, Pillow, and FFmpeg with libx264.
+# CPU only: Python with NumPy, SciPy, OpenCV, Pillow, and FFmpeg with libx264.
 python tools/method_clips/render.py "$DUMP" "$DUMP/review" --ffmpeg /path/to/ffmpeg \
   --display-redactions tools/method_clips/display_redactions.json
 ```
@@ -65,9 +65,17 @@ and the 6 MB size limit, and writes `clips.json` with sizes and durations.
 - `iterations.npy` and `network_points.npy`: actual first-frame poses before
   each refiner call, the last corrected pose, and the actual sampled pairs fed
   to the refiner. `new_*.npz` contains the per-iteration poses for every birth.
-  The clip shows selected iterations and kept/pruned candidates, but presents
-  point clouds back-projected from new FR3 + Robotiq display crops and the
-  corresponding observed depth, not the network input tensors.
+  The clip shows selected iterations and kept/pruned candidates with the
+  FR3 + Robotiq display geometry and measured depth, not the network input
+  tensors.
+- `observed_display.npz`: a fixed set of 1,850 robot and 730 background
+  depth returns, sampled in 3D cells. Robot samples must be near the visible
+  reference render (2.8 cm for the arm, 5 cm for the gripper, bracket and
+  wrist camera) and above the tabletop band. The reference render identifies
+  components, but supplies no points. The refiner clips the same sample to
+  each crop and layers the blue robot points on top of the beige candidate
+  and the lighter background. The back-projection view and candidate clip
+  reuse that observed robot sample. Depth holes are not filled.
 - `pool_*.npz`: the fixed candidate transforms, birth, raw geometric/learned
   scores, per-frame median/MAD-normalized scores, across-frame medians,
   ranks, fused leaderboard and adopted estimate at each update. Results in the
@@ -85,7 +93,9 @@ and the 6 MB size limit, and writes `clips.json` with sizes and durations.
 
 The motion clip shows all three absolute depth differences: their thresholded
 union is equivalent to testing the per-pixel range across valid frames, before
-the method cleans the mask. `display_redactions.json` removes a small amount of
+the method cleans the mask. Its 3D view samples the actual mask in 3D cells,
+prioritizing measured wrist points only where the motion mask contains them;
+it does not add static robot surfaces. `display_redactions.json` removes a small amount of
 background from two motion frames and their derivative display passes. This is
 a presentation-only mask; the estimator and its output are unchanged. Omit it
 for a different reviewed episode, or provide recording-specific boxes.

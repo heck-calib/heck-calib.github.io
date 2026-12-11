@@ -26,7 +26,7 @@ async function poll(fn, message) {
   throw Error(message || 'Timed out');
 }
 const names = ['motion', 'candidates', 'refine', 'score'];
-const sample = {motion: 7.45, candidates: 17.4, refine: 11.45, score: 1.75};
+const sample = {motion: 15.7, candidates: 17.4, refine: 11.45, score: 1.75};
 const response = [];
 const consoleEvents = [];
 const tests = [];

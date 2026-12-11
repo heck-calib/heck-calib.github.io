@@ -37,7 +37,7 @@ def main():
     excluded = set(board.children_recursive) | {board} if board else set()
     meshes = [o for o in root.children_recursive if o.type == 'MESH' and o not in excluded]
     names = kin['arm_joint_names'] + kin['gripper']['joints']
-    vertices, faces, colors = [], [], []
+    vertices, faces, colors, parts_by_vertex = [], [], [], []
     index = 0
     for o in meshes:
         m = o.data
@@ -59,6 +59,14 @@ def main():
             if per_slot:
                 co[list(f.vertices)] = per_slot[f.material_index]
         colors.append(co)
+        parents = set()
+        parent = o.parent
+        while parent is not None and parent != root:
+            parents.add(parent.name)
+            parent = parent.parent
+        part = (4 if 'c_housing' in parents else 3 if 'm_bracket' in parents else
+                2 if 'g_base_mount' in parents else 1)
+        parts_by_vertex.append(np.full(len(m.vertices), part, dtype=np.uint8))
     grip_table = np.asarray(kin['gripper']['samples_closed_to_open'])
     for q, amount in zip(frames, opening, strict=True):
         sample = amount * (len(grip_table) - 1)
@@ -85,7 +93,8 @@ def main():
         vertices.append(np.concatenate(parts).astype(np.float32))
     np.savez_compressed(args.out, vertices=np.stack(vertices), faces=np.concatenate(faces),
                         colors=np.concatenate(colors).astype(np.uint8),
-                        opening=np.asarray(opening), geometry='FR3 + Robotiq 2F-85')
+                        opening=np.asarray(opening), geometry='FR3 + Robotiq 2F-85',
+                        component=np.concatenate(parts_by_vertex))
 
 
 if __name__ == '__main__':

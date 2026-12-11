@@ -13,6 +13,8 @@ import cv2
 import numpy as np
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
+from depth_points import sample_spatial
+
 W, H, FPS = 1280, 720, 24
 WHITE = '#ffffff'
 BG = '#faf9fb'
@@ -244,14 +246,15 @@ def redact_depth(depth, boxes):
 
 
 class Motion:
-    def __init__(self, m, shown, removed):
-        self.D = raw = m['depth'][:3]
+    def __init__(self, m, shown, removed, observed):
+        raw = m['depth'][:3]
         self.box = m['change_box']
         self.center = m['change_center']
         self.K = m['K']
         self.pivot = project(self.center[None], self.K)[0]
         valid = np.isfinite(raw) & (raw > .15) & (raw < 6)
-        d = np.where(valid, raw, np.inf).min(0)
+        valid_depth = np.where(valid, raw, np.inf)
+        d = valid_depth.min(0)
         # Remove affected background pixels from public visualizations only;
         # they were not removed from the real replay or from the saved scores.
         affected = removed[:3].any(0)
@@ -277,11 +280,20 @@ class Motion:
         combined = np.broadcast_to(rgb('#eeedf0'), (*mask.shape, 3)).astype(np.uint8).copy()
         combined[mask] = rgb(PURPLE)
         self.combined = Image.fromarray(combined).crop(self.roi)
+        # Retain just the back-projection of the *actual* motion mask, using
+        # the same nearest measured return (never add the static robot). Tag
+        # the return using the component labels of the frame that supplied it.
+        winner = valid_depth.argmin(0)[y, x]
+        component = observed['init_components'][winner, y, x]
+        xyz = depth_xyz(d[y, x], self.K, pts)
         rng = np.random.default_rng(7)
-        choice = rng.choice(len(pts), min(len(pts), 4600), replace=False)
+        fg, bg = np.flatnonzero(component > 0), np.flatnonzero(component == 0)
+        robot = sample_spatial(xyz[fg], 2350, (.005, .0035, .0025, .0015), rng, labels=component[fg])
+        other = sample_spatial(xyz[bg], 950, (.022, .015, .01, .005), rng)
+        choice = np.r_[fg[robot], bg[other]]
         self.p = pts[choice]
-        self.z = d[y[choice],x[choice]]
-        self.xyz = depth_xyz(self.z, self.K, self.p)
+        self.xyz = xyz[choice]
+        self.robot = component[choice] > 0
 
     def gallery_frame(self, active=0):
         im = canvas()
@@ -349,10 +361,12 @@ class Motion:
         axorig = np.array([700., 600.])
         for end in (axorig + [72, -19], axorig + [0, -76], axorig + [-36, -25]):
             arrow(im, axorig, end, '#9a8da3', 2, 10)
-        lumin = np.clip((self.z-.48)/1.22,0,1)
-        cl = palette(lumin, BLUE_DARK, '#a8bbce')
-        points(im, lerp(p0,p3,u), .80, cl, size=2.4, clip=b)
         mark(im, origin, VIOLET)
+        px = lerp(p0, p3, u)
+        points(im, px[~self.robot], 1., '#b6c7d9', size=1.65, clip=b)
+        lumin = np.clip((self.xyz[self.robot, 2]-.45)/.70, 0, 1)
+        color = palette(lumin, '#2f6ea5', '#77aad2')
+        points(im, px[self.robot], 1., color, size=1.7, clip=b)
         return im
 
     def stages(self):
@@ -367,7 +381,7 @@ def tint(arr, low=VIOLET, high=LIGHT, alpha=.55):
 
 
 class Candidates:
-    def __init__(self, m, d, motion):
+    def __init__(self, m, d, observed):
         self.dirs = m['views'][:, :3, 3].copy()
         self.dirs /= np.linalg.norm(self.dirs, axis=1, keepdims=True)
         self.demo = [Image.fromarray(a) for a in d['demo']]
@@ -378,18 +392,17 @@ class Candidates:
         self.rotations = len(m['rotation_grid'])
         self.translation_count = self.total // self.rotations
         k, shift = d['display_k'], d['shift']
-        cloud = project(motion.xyz + shift, k)
-        self.center = project((motion.center + shift)[None], k)[0]
+        self.cloud = project(observed['robot'] + shift, k)
+        self.center = project((m['change_center'] + shift)[None], k)[0]
         w, h = self.demo[0].size
         scene = (0, 0, w, h)
         self.back = Image.new('RGB',(w,h),'#f6f5f7')
-        points(self.back, cloud, .60, '#aac4d8', .83, 1.6, scene)
         self.tiles = []
         for j,a in enumerate(d['pool']):
             tile = Image.new('RGB',(w,h),'#f9f8fa')
-            points(tile, cloud[::4], .40, '#9ab8d0', .90, 3, scene)
             p = tint(a, low=VIOLET, high=PURPLE if j%2==0 else LIGHT, alpha=1)
             tile.paste(p, mask=p.getchannel('A'))
+            points(tile, self.cloud[::3], 1., '#92b6d6', size=1.95, clip=scene)
             self.tiles.append(tile)
 
     def draw_sphere(self, im, chosen):
@@ -447,6 +460,7 @@ class Candidates:
         mesh = self.demo[chosen]
         shot.paste(mesh,mask=mesh.getchannel('A'))
         mark(shot,self.center,VIOLET,10)
+        points(shot, self.cloud, 1., '#6499c6', size=1.6)
         box_img(im,shot,dest)
         for j in range(self.n_views):
             disc(im,(825+j*30,652),8 if j==chosen else 5, VIOLET if j==chosen else LIGHT)
@@ -483,7 +497,7 @@ class Candidates:
 
 
 class Refine:
-    def __init__(self, m, r, cand):
+    def __init__(self, m, r, cand, observed):
         self.m, self.r, self.cand = m, r, cand
         if r['geometry'].item() != 'FR3 + Robotiq 2F-85':
             raise ValueError('Regenerate refine_display.npz with the Robotiq rig')
@@ -491,20 +505,47 @@ class Refine:
         self.renders = r['full_depth']
         self.pair_a = r['predicted']
         self.pair_b = r['observed']
-        self.pts = r['points']
-        self.k = m['K']
+        self.mesh_renders = r['predicted_rgba']
+        self.robot_uv = project(observed['robot'], m['K'])
+        self.background_uv = project(observed['background'], m['K'])
+        self.component = observed['components']
+        self.robot_z = observed['robot'][:, 2]
         self.it = r['iters']
         h, w = self.obs.shape
         pix = np.concatenate([coords(z > .001)[::24] for z in self.renders])
-        self.roi = roi_points(pix, (0.005,.995), (.004,.996), 1.34, 1.20, (w,h))
+        self.roi = roi_points(np.r_[pix, self.robot_uv], (0.005,.995), (.004,.996), 1.34, 1.20, (w,h))
         self.obs_preview = depth_image(self.obs).crop(self.roi)
         self.pred = [depth_image(z, predicted=True).crop(self.roi) for z in self.renders]
         self.frame_ob = [depth_image(z) for z in self.pair_b]
         self.frame_pr = [depth_image(z, predicted=True) for z in self.pair_a]
 
-    def project_pair(self, j):
-        pr, ob = self.pts[j]
-        return project(pr, self.k), project(ob, self.k), ob[:, 2]
+    def inside_crop(self, j, xy):
+        p = np.c_[xy, np.ones(len(xy))] @ self.r['crop_xf'][j].T
+        uv = p[:, :2] / p[:, 2:]
+        return ((uv >= -.5) & (uv < 159.5)).all(axis=1)
+
+    def observed_points(self, im, j, area, scale=1.):
+        # All measured dots are composited on top of the model, with wrist
+        # features last. Reuse exactly these sites from shot to shot.
+        bg = self.background_uv[self.inside_crop(j, self.background_uv)]
+        points(im, rect_to(bg, self.roi, area), 1., '#c2d1df', size=1.3*scale, clip=area)
+        visible = self.inside_crop(j, self.robot_uv)
+        for is_wrist, size in ((False, 1.7), (True, 2.1)):
+            ix = visible & ((self.component > 1) == is_wrist)
+            shade = np.clip((self.robot_z[ix]-.46)/.48, 0, 1)
+            color = palette(shade, '#28639b', '#6297bf')
+            points(im, rect_to(self.robot_uv[ix], self.roi, area), 1., color,
+                   size=size*scale, clip=area)
+
+    def predicted_points(self, im, j, area):
+        # Quiet, purpose-made back-projection of the predicted crop for the
+        # side-by-side shot. Iterations instead use a solid beige mesh render.
+        px = coords(self.pair_a[j] > .001)
+        rng = np.random.default_rng(17)
+        px = px[rng.choice(len(px), min(650, len(px)), replace=False)]
+        rays = np.c_[px, np.ones(len(px))] @ np.linalg.inv(self.r['crop_xf'][j]).T
+        xy = rays[:, :2] / rays[:, 2:]
+        points(im, rect_to(xy, self.roi, area), 1., '#c7b391', size=1.8, clip=area)
 
     def frame(self, j, crop=False, cloud=False):
         im = canvas()
@@ -529,25 +570,16 @@ class Refine:
         if cloud:
             pill(im,(597,154),f'Iteration {self.it[j]}', 40)
             dst = (600,209,1222,638)
-            uv_p, uv_b, z = self.project_pair(j)
-            render = self.renders[j]
-            # Use a faint beige raster silhouette behind the actual points.
-            a = subarr(render,self.roi)
-            l = np.clip((a-.43)/1.02, 0, 1)
-            im_data = np.dstack([palette(l,BEIGE,'#bcac8c'), ((a>0)*150).astype('uint8')])
-            box_img(im,Image.fromarray(im_data),dst,12)
-            px = rect_to(uv_p,self.roi,dst)
-            ob = rect_to(uv_b,self.roi,dst)
-            points(im,px,.88,'#9f835a',.66,2.1,dst)
-            # Scene returns stay in the observed cloud, but are made lighter
-            # at greater range so the camera-facing robot silhouette reads.
-            weight = np.clip(1.32 - z*.72, .23, .90)
-            points(im,ob,weight,BLUE_DARK,.89,2.55,dst)
+            robot = subarr(self.mesh_renders[j], self.roi).copy()
+            color = robot[..., :3].astype(np.float32)
+            robot[..., :3] = np.rint(lerp(color, rgb('#fff5df'), .40)).astype(np.uint8)
+            box_img(im, Image.fromarray(robot), dst, 12)
             for k in range(len(self.it)):
                 x = 831+k*51
                 if k > 0:
                     line(im,((x-51,646),(x,646)),EDGE,3)
                 disc(im,(x,646),9 if k==j else 5,VIOLET if k<=j else LIGHT)
+            self.observed_points(im, j, dst)
         else:
             pill(im,(597,154),'Crop' if not crop else 'Back-project',40)
             if not crop:
@@ -561,12 +593,12 @@ class Refine:
                 q=np.clip(q, np.array(dst[:2])+4,np.array(dst[2:])-4)
                 line(im,q,LIGHT,5)
             else:
-                pr, ob, z = self.project_pair(j)
-                dest0 = (594,245,898,615)
-                dest1 = (917,245,1223,615)
-                points(im,rect_to(pr,self.roi,dest0),.94,'#9a8057',.95,2.8,dest0)
-                points(im,rect_to(ob,self.roi,dest1), np.clip(1.32-z*.72,.23,.9),BLUE_DARK,.91,2.65,dest1)
-                line(im,((908,245),(908,614)),EDGE,2)
+                # These columns are uniformly scaled from the same ROI.
+                dest0 = (594,300,898,527)
+                dest1 = (917,300,1223,528)
+                self.predicted_points(im, j, dest0)
+                self.observed_points(im, j, dest1, scale=.80)
+                line(im,((908,246),(908,613)),EDGE,2)
         return im
 
     def retained(self, x):
@@ -884,16 +916,17 @@ def main():
     motion = np.load(dump/'motion.npz')
     redactions=json.loads(args.display_redactions.read_text()) if args.display_redactions else {}
     shown, affected=redact_depth(motion['depth'],redactions)
-    m=Motion(motion,shown,affected)
+    observed = np.load(dump/'observed_display.npz')
+    m=Motion(motion,shown,affected,observed)
     c=np.load(dump/'candidates_display.npz')
     score=np.load(dump/'score_display.npz')
     models = {
         'motion':m,
-        'candidates':Candidates(motion,c,m),
-        'refine':Refine(motion,np.load(dump/'refine_display.npz'),c),
+        'candidates':Candidates(motion,c,observed),
+        'refine':Refine(motion,np.load(dump/'refine_display.npz'),c,observed),
         'score':Score(motion,score,np.load(dump/f'pool_{int(score["step"]):02}.npz')),
     }
-    posters = {'motion':(4,1), 'candidates':(8,1), 'refine':(6,1), 'score':(0,1)}
+    posters = {'motion':(5,1), 'candidates':(8,1), 'refine':(6,1), 'score':(0,1)}
     report={}
     for name,model in models.items():
         if not args.clip or name in args.clip:
