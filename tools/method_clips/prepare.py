@@ -124,25 +124,7 @@ def main():
 
     # The recorded reference transform is only a display classification aid.
     # Rasterized component IDs never supply measured-depth values.
-    components = display['component']
-    part = poses_t(components)
-    # One side view of the same articulated Robotiq. The viewing direction
-    # separates its jaws even when the recorded camera sees them edge-on.
-    # This is only a detail inset; every comparison still uses its input pose.
-    fingers = np.all(components[display_faces] == 2, axis=1)
-    gripper_mesh = dict(vt, faces=vt['faces'][torch.from_numpy(fingers).cuda()].contiguous())
-    # The fingers open along local Y (the linkage joints rotate about X).
-    view_z = np.array([.97, -.20, -.13])
-    view_z /= np.linalg.norm(view_z)
-    view_x = np.cross([0., 0., 1.], view_z)
-    view_x /= np.linalg.norm(view_x)
-    hand_camera = np.eye(4)
-    hand_camera[:3, :3] = [view_x, np.cross(view_z, view_x), view_z]
-    hand_camera[:3, 3] = [0., 0., .37] - hand_camera[:3, :3] @ [0., 0., .082]
-    hand_pose = hand_camera @ np.linalg.inv(display['gripper_frame'][0])
-    hand_k = np.array([[580., 0., 160.], [0., 580., 160.], [0., 0., 1.]])
-    hand_rgb, hand_depth = raster(hand_pose[None], gripper_mesh, hand_k, h=320, w=320)
-    detail = color8(hand_rgb[0], hand_depth[0])
+    part = poses_t(display['component'])
     labels_by_frame = []
     for i in range(int(d['init_frames'])):
         _, mt = vmesh(i) if i else (v0, vt)
@@ -166,7 +148,6 @@ def main():
                         background=background, init_components=np.stack(labels_by_frame))
     np.savez_compressed(a.dump / 'refine_display.npz', hero=hero, iters=ri, full_depth=rd,
                         predicted=rc, observed=oc, crop_xf=xf, predicted_rgba=rgba, geometry=geometry,
-                        wrist_rgba=detail,
                         pool_show=pool_show, survive=saved[pool_show], total=candidates,
                         survivors=int(saved.sum()))
 

@@ -514,8 +514,6 @@ class Refine:
         self.pair_a = r['predicted']
         self.pair_b = r['observed']
         self.mesh_renders = r['predicted_rgba']
-        detail = beige_robot(r['wrist_rgba'], outline=True)
-        self.wrist_detail = detail.crop(alpha_bbox(detail))
         self.robot_uv = project(observed['robot'], m['K'])
         self.background_uv = project(observed['background'], m['K'])
         self.robot_z = observed['robot'][:, 2]
@@ -544,13 +542,6 @@ class Refine:
         points(im, rect_to(self.robot_uv[visible], self.roi, area), 1., color,
                size=1.22*scale, clip=area)
 
-    def wrist_inset(self, im):
-        # The profile of the open jaws stays identifiable even in iterations
-        # whose predicted depth sees the two fingers down the same ray.
-        inset = (306, 198, 507, 374)
-        rr(im, inset, 16, '#faf7f0', '#d9cbb8', 2)
-        contain(im, self.wrist_detail, inset, 9)
-
     def predicted_points(self, im, j, area):
         # Quiet, purpose-made back-projection of the predicted crop for the
         # side-by-side shot. Iterations instead use a solid beige mesh render.
@@ -571,9 +562,6 @@ class Refine:
         layouts = [(147,188,427,372),(147,457,427,641)]
         if crop:
             layouts = [(180,181,399,391),(180,449,399,661)]
-        if cloud:
-            layouts[0] = (62,181,281,391)
-            self.wrist_inset(im)
         for n, co in enumerate(layouts):
             display = (self.frame_pr[j],self.frame_ob[j])[n] if crop else (self.pred[j],self.obs_preview)[n]
             box_img(im,display,co,12)

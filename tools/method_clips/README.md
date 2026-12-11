@@ -75,9 +75,7 @@ and the 6 MB size limit, and writes `clips.json` with sizes and durations.
   and above the tabletop band. The reference render identifies components but
   supplies no points. The refiner clips the sample to each crop and layers
   small purple dots above the beige prediction and lighter background points.
-  A beige side-view inset of the same recorded gripper opening shows the
-  Robotiq linkages when the recording camera views them edge-on. The
-  back-projection view and candidate clip reuse the observed robot sample.
+  The back-projection view and candidate clip reuse the observed robot sample.
   Depth holes are not filled.
 - `pool_*.npz`: the fixed candidate transforms, birth, raw geometric/learned
   scores, per-frame median/MAD-normalized scores, across-frame medians,
