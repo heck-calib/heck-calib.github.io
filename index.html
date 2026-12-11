@@ -241,17 +241,7 @@
         <noscript><p>Enable JavaScript to play the interactive scene.</p></noscript>
       </section>
 
-      <!-- Fig. 4 of the paper. The native chart (static/js/charts.js, data in static/data/charts.json) is kept
-           below in a comment; swap it back in if the drawn figure is preferred. -->
-      <figure class="figure-narrow" style="max-width: 520px;">
-        <img src="static/images/online_steps.png" loading="lazy" decoding="async"
-             alt="Median ADD in centimeters over calibration steps 1 to 8 for 25 camera placements on a real Franka arm. Ours (purple) stays lowest and reaches 1.49 cm at step 8; structured motion (green) ends at 1.79 cm and checkerboard (orange) at 2.34 cm. No method has an estimate at step 1.">
-        <figcaption class="figure-caption">
-          Online calibration over steps. Median ADD over 25 camera placements on a real Franka arm. The learned
-          policy converges faster than structured motion and checkerboard. No method produces an estimate at step 1.
-        </figcaption>
-      </figure>
-      <!-- <div class="chart chart-narrow" data-chart="online-steps"></div> -->
+      <div class="chart chart-narrow" data-chart="online-steps"></div>
 
       <!-- ================= OFFLINE CALIBRATION ================= -->
       <div class="tagline" id="offline">Offline Calibration</div>
@@ -360,24 +350,10 @@
           initial candidates (right).
         </p>
       </div>
-      <!-- charts.json carries the paper's ablation error bars (half the DROID-100 / RoboKeyGen spread); the RoboKeyGen
-           candidates curve is still the derived one, see the note there. -->
-      <!-- Fig. 5 of the paper; the native charts are kept in the comment below. -->
-      <figure class="figure-narrow" style="max-width: 820px;">
-        <img src="static/images/ablation_scaling.png" loading="lazy" decoding="async"
-             alt="Left: AUC at 10 cm bars for Rotation Grid 53.2, Geometric Only 58.1, Learned Only 52.1 and Ours 65.1 percent, with whiskers spanning the DROID-100 and RoboKeyGen values. Right: AUC against 1, 8, 32, 128 and 648 initial candidates; the mean rises from 8.2 to 65.1 percent, with DROID-100 and RoboKeyGen as a shaded band.">
-        <figcaption class="figure-caption">
-          Ablation study and test-time scaling. AUC@10&nbsp;cm (%) of the final estimate from 8 frames, before ICP
-          refinement. Left: each variant replaces one component of HECK, averaged over DROID-100 and RoboKeyGen.
-          Right: accuracy against the number of initial candidates.
-        </figcaption>
-      </figure>
-      <!--
       <div class="chart-row">
         <div class="chart" data-chart="ablation"></div>
         <div class="chart" data-chart="scaling"></div>
       </div>
-      -->
 
       <!-- ================= ACKNOWLEDGEMENT ================= -->
       <!-- TODO: add acknowledgements (funding, compute, people) or delete this section.
