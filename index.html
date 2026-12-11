@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Checkerboard No More: Camera Self-Calibration from Robot Kinematics</title>
   <meta name="description"
-        content="HECK calibrates a camera to a robot from depth images, joint configurations, and the robot model alone, with networks trained entirely in simulation and no calibration target.">
+        content="HECK estimates the robot-to-camera transform from depth images, joint configurations, and the robot model, with networks trained entirely in simulation. No calibration target or real training data is needed.">
   <meta property="og:title" content="Checkerboard No More: Camera Self-Calibration from Robot Kinematics">
   <meta property="og:description"
-        content="Hand-Eye Calibration from Kinematics (HECK): markerless robot-to-camera calibration from depth, trained entirely in simulation.">
+        content="Hand-Eye Calibration from Kinematics (HECK): robot-to-camera calibration from depth, joint configurations, and the robot model, trained entirely in simulation.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="static/images/teaser.png">
   <link rel="stylesheet" href="static/css/style.css?v=20261210205154">
@@ -73,7 +73,7 @@
         <img class="loop-fallback" src="static/images/teaser.png" style="display:none;"
              data-asset="Fig. 1 of the paper (figures/heck_fig1.pdf) exported as PNG, about 2000 px wide."
              data-aspect="680 / 440"
-             alt="HECK estimates the transform between a fixed camera and the robot base from depth images, joint configurations, and the robot model.">
+             alt="HECK estimates the rigid transform between a fixed camera and the robot base using only depth images, joint configurations, and the robot model. No calibration target or real training data is needed.">
       </figure>
 
       <!-- Abstract -->
@@ -99,9 +99,10 @@
       <section id="method" aria-labelledby="method-title">
         <h2 class="tagline" id="method-title">The Robot Is Its Own Calibration Target</h2>
         <div class="section">
-          <p>Measured joints and a kinematic model tell HECK where the robot’s surfaces are relative to its base.
-            HECK finds the transform that best aligns those surfaces with the camera’s depth observations as the
-            robot moves. The clips below follow a replay of one real robot episode.</p>
+          <p>Given the measured joint configuration, HECK renders the robot model under candidate transforms
+            and compares the result with the observed depth. Because the transform is fixed while the articulated
+            shape changes with every configuration, only the correct transform remains consistent as the robot
+            moves. The clips below follow a replay of one real robot episode.</p>
           <!--
             COLLABORATOR TODO: redraw Fig. 2 with the Robotiq 2F-85 instead of the Franka Hand
             (steps in ASSETS.md), then re-export its PNG. Do this before animating it.
@@ -118,18 +119,19 @@
             <img class="loop-fallback" src="static/images/pipeline.png" style="display:none;"
                  data-asset="Fig. 2 of the paper (figures/Pipeline v5 (double-column, 1360x342).pdf) exported as PNG, about 2400 px wide."
                  data-aspect="1360 / 342"
-                 alt="Overview of HECK: refiner and scorer per candidate, verification across configurations, and a learned policy that selects the next configuration.">
+                 alt="Overview of HECK: the refiner corrects each candidate transform and the scorer rates its agreement with the observation; candidates are verified across configurations and the highest-scoring one becomes the estimate; a learned policy selects the next configuration to resolve remaining ambiguity.">
           </figure>
 
           <section aria-labelledby="method-motion">
             <h3 id="method-motion">1. Find the robot from motion</h3>
-            <p>With the camera and background fixed, HECK compares the first three depth frames to find where the
-              robot moved. It back-projects the center of that region using its depth to seed the search in 3D.</p>
+            <p>Because the camera and background are fixed, HECK differences the depth images from the first
+              three frames to isolate the moving robot from the static background. It back-projects the center
+              of this motion region at its median valid depth to anchor the candidate search in 3D.</p>
             <figure class="loop-figure">
               <video class="loop-video" autoplay muted playsinline loop preload="metadata"
                      poster="static/videos/method/motion.jpg?v=20261210211445"
-                     aria-label="Three recorded depth frames, their moving-region mask, and its center in 3D."
-                     data-asset="Three recorded depth frames, their moving-region mask, and its center in 3D.">
+                     aria-label="Three recorded depth frames, the motion region isolating the moving robot, and its center in 3D."
+                     data-asset="Three recorded depth frames, the motion region isolating the moving robot, and its center in 3D.">
                 <source src="static/videos/method/motion.mp4?v=20261210211445" type="video/mp4">
               </video>
             </figure>
@@ -137,14 +139,16 @@
 
           <section aria-labelledby="method-candidates">
             <h3 id="method-candidates">2. Generate candidate transforms</h3>
-            <p>Motion locates the robot but leaves its orientation ambiguous. HECK samples viewing directions and
-              in-plane rotations, then merges duplicates. For each orientation, it starts at the 3D motion center
-              and tries two translations: one fitted to the motion region and one with Gaussian noise (5&nbsp;cm standard deviation).</p>
+            <p>Motion localizes the robot in translation but barely constrains its orientation. HECK samples
+              a viewing-direction and in-plane grid, aligning each candidate&rsquo;s robot-model centroid with
+              the back-projected center of the motion region. Each orientation is paired with two translations:
+              one that aligns the model with the box of the motion region and a copy perturbed by
+              5&nbsp;cm Gaussian noise.</p>
             <figure class="loop-figure">
               <video class="loop-video" autoplay muted playsinline loop preload="metadata"
                      poster="static/videos/method/candidates.jpg?v=20261210211445"
-                     aria-label="The viewing-direction grid and in-plane rotations, followed by candidate robots placed over the observed depth points."
-                     data-asset="The viewing-direction grid and in-plane rotations, followed by candidate robots placed over the observed depth points.">
+                     aria-label="The viewing-direction and in-plane grid, followed by candidate transforms placed over the observed depth points."
+                     data-asset="The viewing-direction and in-plane grid, followed by candidate transforms placed over the observed depth points.">
                 <source src="static/videos/method/candidates.mp4?v=20261210211445" type="video/mp4">
               </video>
             </figure>
@@ -152,14 +156,15 @@
 
           <section aria-labelledby="method-refine">
             <h3 id="method-refine">3. Refine candidates on one frame</h3>
-            <p>For each candidate, HECK renders the robot at the measured joint configuration, crops the rendered
-              and observed depth, and back-projects both into point clouds. A refiner trained on simulated depth
-              predicts a correction; HECK re-renders and repeats, then keeps the highest-scoring candidates.</p>
+            <p>For each candidate, HECK renders the robot model at the measured joint configuration, crops the
+              predicted and observed depth around the rendered robot, and back-projects both to point clouds.
+              A refiner trained entirely on synthetic depth predicts a correction and iterates by re-rendering
+              the corrected candidate; the top candidates advance to the next refinement step.</p>
             <figure class="loop-figure">
               <video class="loop-video" autoplay muted playsinline loop preload="metadata"
                      poster="static/videos/method/refine.jpg?v=20261210211445"
-                     aria-label="Rendered and observed depth are cropped and converted to point clouds, the refiner aligns them, and lower-ranked candidates fade out."
-                     data-asset="Rendered and observed depth are cropped and converted to point clouds, the refiner aligns them, and lower-ranked candidates fade out.">
+                     aria-label="Predicted and observed depth are cropped around the rendered robot and back-projected to point clouds, the refiner corrects the candidate, and lower-ranked candidates fade out."
+                     data-asset="Predicted and observed depth are cropped around the rendered robot and back-projected to point clouds, the refiner corrects the candidate, and lower-ranked candidates fade out.">
                 <source src="static/videos/method/refine.mp4?v=20261210211445" type="video/mp4">
               </video>
             </figure>
@@ -167,16 +172,17 @@
 
           <section aria-labelledby="method-score">
             <h3 id="method-score">4. Verify across configurations</h3>
-            <p>HECK holds each transform fixed while scoring it on other joint configurations. It normalizes
-              geometric depth agreement and learned scores per frame, takes the median across frames for each
-              score type, and averages their normalized ranks to choose the best-supported transform.
+            <p>Each candidate is refined only on the frame that produced it and held fixed when scored on
+              other configurations, so that every score measures how well a single transform generalizes.
+              HECK normalizes each score type per frame so that frames contribute equally, takes the median
+              across frames, and converts each to a normalized rank; the fused score averages the two ranks.
               The heatmaps show the robot&rsquo;s own Robotiq gripper; the scores come from the original run, whose
               networks rendered the Franka hand used in training.</p>
             <figure class="loop-figure">
               <video class="loop-video" autoplay muted playsinline loop preload="metadata"
                      poster="static/videos/method/score.jpg?v=20261210204500"
-                     aria-label="Two fixed transforms are compared with depth residuals across multiple configurations, then ranked using geometric and learned scores."
-                     data-asset="Two fixed transforms are compared with depth residuals across multiple configurations, then ranked using geometric and learned scores.">
+                     aria-label="Two fixed candidate transforms are scored on depth agreement across multiple configurations, then ranked using geometric and learned scores."
+                     data-asset="Two fixed candidate transforms are scored on depth agreement across multiple configurations, then ranked using geometric and learned scores.">
                 <source src="static/videos/method/score.mp4?v=20261210204500" type="video/mp4">
               </video>
             </figure>
@@ -189,13 +195,15 @@
                data-stream="static/scene/streams/real/pose_14.json">
         <h2 class="tagline" id="calibration-title">Active Configuration Selection</h2>
         <div class="section">
-          <p>With live control of the robot, HECK also chooses where to move next: a policy trained in simulation
-            selects each configuration from the current estimate. We compare it with a scripted circular trajectory
-            that uses the same estimator (structured motion) and with a checkerboard routine, at 25 camera placements
-            and 8 steps each. HECK brings 76% of the placements below 2&nbsp;cm of error, versus 60% and 40%.</p>
-          <p>Below, the purple depth points are placed with each method&rsquo;s current estimate: the closer they lie to the
-            robot, the lower the average distance (ADD). This is one of the 25 placements, where structured
-            motion fails and the checkerboard takes longer to converge.</p>
+          <p>When live robot control is available, a learned policy selects configurations that resolve the
+            remaining ambiguity with fewer frames. We compare it with a scripted circular trajectory that uses
+            the same estimator (structured motion) and with a checkerboard routine, at 25 camera placements
+            and 8 steps each. Under the same budget, HECK brings 76% of placements below 2&nbsp;cm of error,
+            against 60% for structured motion and 40% for checkerboard.</p>
+          <p>Below, the purple depth points are placed at each method&rsquo;s current estimate: the closer they
+            align with the robot, the lower the ADD (Average Distance of model points between the estimated and
+            reference transforms). This is one of the 25 placements, where structured motion fails and the
+            checkerboard takes longer to converge.</p>
         </div>
         <div class="cal-panel" role="group" aria-label="Calibration playback">
           <div class="cal-toolbar">
@@ -212,7 +220,7 @@
             <img class="cal-rgb" data-cal="rgb" alt="Recorded view from the fixed camera" hidden>
             <p class="cal-loading" data-cal="loading" role="status">Loading interactive scene…</p>
             <div class="cal-add" data-cal="add-panel" hidden>
-              <span data-cal="add-label" title="Average distance between the robot model at the estimated and true camera poses">ADD</span>
+              <span data-cal="add-label" title="Mean displacement of the robot model under the estimated versus reference transform">ADD</span>
               <strong data-cal="add">—</strong>
             </div>
           </div>
@@ -236,18 +244,19 @@
       <div class="chart chart-narrow" data-chart="online-steps"></div>
 
       <!-- ================= OFFLINE CALIBRATION ================= -->
-      <div class="tagline" id="offline">Calibrating Recorded Data</div>
+      <div class="tagline" id="offline">Offline Calibration</div>
       <div class="section">
         <p>
           We calibrate recorded views from three real-world settings that span stereo (DROID-100),
           active-stereo (RoboKeyGen), and time-of-flight (In-House) depth sensors, all with the same
-          simulation-trained checkpoint. HECK attains a median ADD below 2&nbsp;cm and the highest AUC in all
-          three settings. On the cluttered and often truncated DROID-100 views, it brings 92 of 100 views below
-          10&nbsp;cm, versus 70 for the strongest RGB-based baseline.
+          checkpoint trained only on synthetic depth. HECK achieves a median ADD below 2&nbsp;cm and the highest
+          AUC in all three settings. On cluttered, often truncated DROID-100 views, it brings 92 of 100 views
+          below 10&nbsp;cm, versus 70 for CtRNet-X, and raises AUC from 41.1% to 71.7%.
         </p>
         <p>
-          The table reports median ADD (cm) and AUC@10&nbsp;cm (%); a missing output counts as a failure, and the
-          paper reports two more DREAM variants. In the videos below, the robot mask under the HECK estimate is drawn on every frame of the
+          The table reports median ADD (cm) and AUC@10&nbsp;cm (%), the area under the accuracy-versus-threshold
+          curve up to 10&nbsp;cm; a missing output counts as a failure, and the paper reports two more DREAM
+          variants. In the videos below, the robot mask under the HECK estimate is drawn on every frame of the
           camera stream.
         </p>
       </div>
@@ -314,18 +323,19 @@
       <div class="droid-compare-grid" id="droid-compare" data-manifest="static/data/droid_compare.json"></div>
 
       <!-- ================= ANALYSIS ================= -->
-      <div class="tagline" id="analysis">Analysis</div>
+      <div class="tagline" id="analysis">Ablation Studies</div>
       <div class="section">
         <p>
-          <b>Robot motion resolves ambiguity.</b> Repeating the first frame eight times through the same update
-          procedure gives AUCs of 52.6% on DROID-100 and 46.5% on RoboKeyGen. Eight distinct configurations reach
-          60.1% and 70.1%. With identical initial candidates and computation, the gain comes from the changing
-          geometry of the robot alone.
+          <b>Cross-configuration control.</b> Repeating the first frame eight times through the same update
+          procedure gives AUCs of 52.6% on DROID-100 and 46.5% on RoboKeyGen. Eight distinct configurations
+          reach 60.1% and 70.1%, respectively. With the same initial candidates and the same sequence of
+          refinement and scoring, the gain comes from the changing observed geometry.
         </p>
         <p>
-          <b>Components and test-time scaling.</b> Replacing either motion-based initialization or complementary
-          scoring lowers the AUC@10&nbsp;cm of the final estimate from 8 frames (left, averaged over DROID-100 and
-          RoboKeyGen, before ICP refinement), and accuracy grows with the number of initial candidates (right).
+          <b>Component ablation and test-time scaling.</b> Each variant replaces one component of HECK
+          (left, averaged over DROID-100 and RoboKeyGen, before ICP refinement). Both motion-based
+          initialization and complementary scoring contribute, and performance scales with the number of
+          initial candidates (right).
         </p>
       </div>
       <!-- COLLABORATOR TODO: the paper's ablation figure has error bars and a RoboKeyGen curve that
@@ -367,7 +377,7 @@
         <a href="static/scene/CREDITS.md">Asset credits and licenses</a></p>
     </footer>
   </div>
-  <script src="static/js/charts.js?v=20261210181131"></script>
+  <script src="static/js/charts.js?v=20261210221000"></script>
   <script src="static/js/main.js?v=20261210180139"></script>
 </body>
 </html>

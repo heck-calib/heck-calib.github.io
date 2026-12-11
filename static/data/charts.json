@@ -12,9 +12,9 @@
   "ablation": {
     "source": "figures/plot_ablation_v5.py; AUC@10 cm (%) of the final estimate from 8 frames before ICP, mean of DROID-100 and RoboKeyGen.",
     "variants": [
-      {"name": "Rotation grid", "value": 53.2, "error": null},
-      {"name": "Geometric only", "value": 58.1, "error": null},
-      {"name": "Learned only", "value": 52.1, "error": null},
+      {"name": "Rotation Grid", "value": 53.2, "error": null},
+      {"name": "Geometric Only", "value": 58.1, "error": null},
+      {"name": "Learned Only", "value": 52.1, "error": null},
       {"name": "HECK (ours)", "value": 65.1, "error": null, "ours": true}
     ],
     "_todo_error": "COLLABORATOR TODO: the paper figure shows error bars; put their half-widths in 'error' (and say what they are in 'error_kind', e.g. 'std over seeds'). The chart draws them once they are set."

@@ -262,7 +262,7 @@
       if (kind === 'online-steps') {
         const d = data.online_steps;
         lineChart(container, {
-          title: 'Median ADD over calibration steps (25 placements, real robot)',
+          title: 'Online calibration over steps (25 camera placements, real Franka arm)',
           xs: d.steps, xName: 'Step', xFormat: (v) => String(v), xLabel: 'Calibration step',
           yMin: 1.0, yMax: 3.0, yTicks: [1.0, 1.5, 2.0, 2.5, 3.0], yTickFormat: (v) => v.toFixed(1),
           yLabel: 'Median ADD (cm)', yFormat: (v) => v.toFixed(2), unit: ' cm', nullText: 'no estimate yet',
@@ -271,14 +271,14 @@
       } else if (kind === 'ablation') {
         const d = data.ablation;
         barChart(container, {
-          title: 'Each component, removed in turn',
+          title: 'Component ablation',
           bars: d.variants, valueName: 'AUC@10 cm', unit: '%', format: (v) => v.toFixed(1),
           yMin: 0, yMax: 80, yTicks: [0, 20, 40, 60, 80], yTickFormat: (v) => v + '%', yLabel: 'AUC@10 cm (%)',
         });
       } else if (kind === 'scaling') {
         const d = data.scaling;
         lineChart(container, {
-          title: 'Number of initial candidates',
+          title: 'Test-time scaling',
           xs: d.candidates, log: true, xName: 'Candidates', xFormat: (v) => String(v), xLabel: 'Initial candidates (log scale)',
           yMin: 0, yMax: 80, yTicks: [0, 20, 40, 60, 80], yTickFormat: (v) => v + '%',
           yLabel: 'AUC@10 cm (%)', yFormat: (v) => v.toFixed(1), unit: '%', series: d.series,
