@@ -16,7 +16,7 @@
   <script type="importmap">
     {"imports":{"three":"./static/scene/vendor/build/three.module.min.js"}}
   </script>
-  <script defer src="static/scene/lazy.js?v=20261210202911"></script>
+  <script defer src="static/scene/lazy.js?v=20261210203213"></script>
 </head>
 <body>
   <!--
@@ -183,7 +183,8 @@
         <div class="section">
           <p>As the robot moves, each method refines the pose of the fixed ZED&nbsp;2i camera.
             Purple depth points are placed using that estimate: the closer they align with the beige robot model,
-            the lower the average distance (ADD).</p>
+            the lower the average distance (ADD). The scene opens on a hard placement where both baselines end less accurate
+            than HECK; the menu has all 25, including those where HECK fails.</p>
         </div>
         <div class="cal-panel" role="group" aria-label="Calibration playback">
           <div class="cal-toolbar cal-placement" data-cal="placement-panel" hidden>

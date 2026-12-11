@@ -10,7 +10,7 @@ import numpy as np
 METHODS = {"checkerboard": "checkerboard", "structured": "neural_circular", "heck": "ours"}
 JOINTS = [f"fr3_joint{i}" for i in range(1, 8)]
 POSES = [f"pose_{i:02d}" for i in range(1, 26)]
-DEFAULT_PLACEMENT = "pose_11"
+DEFAULT_PLACEMENT = "pose_17"
 PUBLIC_SOURCE = ("Recorded on a real Franka FR3 with a ZED 2i camera. Motion between recorded steps is reconstructed; "
                  "Checkerboard images were reprojected to the common camera view.")
 PRIVACY_NOTE = "People in the background were replaced with the empty background from another frame of the same run."

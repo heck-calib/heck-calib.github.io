@@ -385,9 +385,11 @@ export async function mountCalibration(root) {
     wantsPhoto = backdropPreference ?? true;
     const hasRGB = stream.methods[method][index].rgb;
     const src = current?.rgb;
-    backdropButton.hidden = !cameraView || !hasRGB;
-    backdropButton.textContent = wantsPhoto ? '3D scene' : 'Real image';
-    backdropButton.setAttribute('aria-pressed', String(wantsPhoto));
+    backdropButton.hidden = !hasRGB;
+    // Orbiting only makes sense in the 3D scene, not over the recorded photograph.
+    viewButton.hidden = cameraView && wantsPhoto && hasRGB;
+    backdropButton.textContent = cameraView && wantsPhoto ? '3D scene' : 'Real image';
+    backdropButton.setAttribute('aria-pressed', String(cameraView && wantsPhoto));
     if (wantsPhoto && cameraView && src && rgb.dataset.ready !== src && rgb.dataset.requested !== src) {
       rgb.dataset.requested = src;
       rgb.dataset.ready = '';
@@ -715,7 +717,11 @@ export async function mountCalibration(root) {
   });
   backdropButton.addEventListener('click', () => {
     userPause();
-    backdropPreference = !wantsPhoto;
+    backdropPreference = !(cameraView && wantsPhoto);
+    if (!cameraView) {
+      cameraView = true;
+      controlView();
+    }
     dirtyView = true;
     requestFrame();
   });
