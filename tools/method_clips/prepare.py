@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Select readable examples from a complete HECK dump and render display passes.
 
-Extra raster calls use the same recorded joints and extrinsics; they aren't
-fed back to the estimator. Scorer residuals are from its geometric crop.
+Display raster calls use the recorded joints and candidate poses with the
+FR3 + Robotiq rig. These calls aren't fed back to the estimator.
 """
 import argparse
 import json
@@ -17,7 +17,7 @@ from scipy.spatial.transform import Rotation
 
 from depthcalib.crop_clamped import compute_crop_window_tf_batch_protocol
 from depthcalib.fp_utils import make_mesh_tensors, nvdiffrast_render
-from depthcalib.mesh_from_qpos import MeshComputer
+from depthcalib.mesh_from_qpos import MeshComputer, ROBOT_PRESETS
 
 
 def poses_t(x):
@@ -29,9 +29,19 @@ def color8(rgb, depth):
                            (np.asarray(depth) > 0)[..., None].astype(np.uint8) * 255], axis=-1)
 
 
-def project(xyz, k):
-    uvd = xyz @ k.T
-    return uvd[..., :2] / uvd[..., 2:3]
+def backproject_pairs(rendered, observed, transforms, k):
+    """Sample each display crop in camera coordinates, preserving depth in metres."""
+    rng = np.random.default_rng(19)
+    points = np.full((len(rendered), 2, 1600, 3), np.nan, dtype=np.float32)
+    for i, pair in enumerate(zip(rendered, observed, strict=True)):
+        rays = np.linalg.inv(transforms[i] @ k)
+        for j, d in enumerate(pair):
+            y, x = np.where(np.isfinite(d) & (d > .001))
+            idx = rng.choice(len(y), min(len(y), points.shape[2]), replace=False)
+            x, y = x[idx], y[idx]
+            direction = np.c_[x, y, np.ones(len(x))] @ rays.T
+            points[i, j, :len(x)] = direction * (d[y, x, None] / direction[:, 2:])
+    return points
 
 
 def far_sample(rotations, first, n):
@@ -57,15 +67,18 @@ def main():
     meta = json.loads((a.dump / 'episode.json').read_text())
     H, W = d['depth'].shape[1:]
     K = d['K']
-    mc = MeshComputer()
+    # Only for retaining the original example selection; never rasterized here.
+    selection_mesh = MeshComputer(ROBOT_PRESETS['panda_hand'][0])
     gl = dr.RasterizeCudaContext()
     diameter = meta['mesh_diameter']
     frame0 = np.load(a.dump / 'pool_01.npz')
     steps = np.load(a.dump / 'iterations.npy')
     full = frame0['poses']
     saved = frame0['retained']
-    pc = np.load(a.dump / 'network_points.npy', mmap_mode='r')
     display = np.load(a.scene_mesh)
+    geometry = display['geometry'].item()
+    if geometry != 'FR3 + Robotiq 2F-85':
+        raise ValueError('Expected the FR3 + Robotiq rig from scene_mesh.py')
     display_vertices = display['vertices']
     display_faces = display['faces']
     display_colors = display['colors']
@@ -74,14 +87,10 @@ def main():
     init = d['initial']
     candidates = len(init)
 
-    def nmesh(i):
-        m = mc.compute_trimesh(joints[i])
-        return m, make_mesh_tensors(m, device='cuda')
-
     def vmesh(i):
         m = trimesh.Trimesh(vertices=display_vertices[i], faces=display_faces, process=False,
                             vertex_colors=display_colors)
-        return make_mesh_tensors(m, device='cuda')
+        return m, make_mesh_tensors(m, device='cuda')
 
     def raster(ts, mt, k=K, h=H, w=W):
         colors, deps, _ = nvdiffrast_render(K=k, H=h, W=w, ob_in_cams=poses_t(ts), glctx=gl,
@@ -90,8 +99,8 @@ def main():
         return colors.cpu().numpy(), deps.cpu().numpy()
 
     def pair(i, ts, m, mt, mode):
-        # Same crop transform and nearest-neighbor backwarp as online.py via
-        # its point-cloud (clamped) and geometric scorer (legacy) protocols.
+        # Apply the same crop protocols as the replay (clamped for refine,
+        # legacy for scoring), but to the display robot's geometry.
         k = poses_t(ts)
         x = compute_crop_window_tf_batch_protocol(pts=m.vertices, H=H, W=W, poses=k, K=K,
                                                   crop_ratio=1.2, out_size=(160, 160), mesh_diameter=diameter,
@@ -102,7 +111,8 @@ def main():
                                 (160, 160), mode='nearest', align_corners=False)
         return render, r[:, 0].cpu().numpy(), o[:, 0].cpu().numpy(), x.cpu().numpy()
 
-    m0, mt0 = nmesh(0)
+    m0 = selection_mesh.compute_trimesh(joints[0])
+    v0, vt = vmesh(0)
     ref_icp = np.asarray(meta['result']['pose_icp'])
     geom = frame0['geometric'][0]
     verts = m0.vertices[::max(1, len(m0.vertices) // 1024)]
@@ -122,21 +132,13 @@ def main():
     pool_show = np.array([hero, *rng.choice(wrong, min(2, len(wrong)), replace=False),
                           *rng.choice(good, 2, replace=False)])
     ri = np.array([0, 1, 3, 6, len(steps) - 1])
-    rd, rc, oc, xf = pair(0, steps[ri, hero], m0, mt0, 'clamped')
-    # Recorded pairs are normalized by the crop network's pose translation and
-    # training mesh radius. Unnormalize only the non-padding points.
-    captured = np.asarray(pc[:, hero])  # all pre-update input pairs
-    captured = np.moveaxis(captured, 2, 3)
-    captured_cam = captured * (diameter / 2) + steps[:-1, hero, :3, 3][:, None, None, :]
-    captured_cam[~(np.abs(captured).sum(-1) > 0)] = np.nan
-    # The final (post-update) pose has no subsequent refiner call. Use the
-    # exact cropped depth map for that point-cloud view instead of resampling.
+    rd, rc, oc, xf = pair(0, steps[ri, hero], v0, vt, 'clamped')
+    points = backproject_pairs(rc, oc, xf, K)
     np.savez_compressed(a.dump / 'refine_display.npz', hero=hero, iters=ri, full_depth=rd,
-                        predicted=rc, observed=oc, crop_xf=xf, points=captured_cam,
+                        predicted=rc, observed=oc, crop_xf=xf, points=points, geometry=geometry,
                         pool_show=pool_show, survive=saved[pool_show], total=candidates,
-                        survivors=int(saved.sum()), vertices0=verts)
+                        survivors=int(saved.sum()))
 
-    vt = vmesh(0)
     # Save six actual grid orientations, chosen to be distinct both in 3D
     # and on screen. Pair early box seeds with their actual translated copies.
     grid = d['rotation_grid'][:, :3, :3]
@@ -172,7 +174,7 @@ def main():
 
     kc = K.copy() / 2
     kc[2, 2] = 1
-    rr, dd = raster(full[pool_show], mt0, kc, H // 2, W // 2)
+    rr, dd = raster(full[pool_show], vt, kc, H // 2, W // 2)
     shapes = color8(rgb_c, dep_c)
     np.savez_compressed(a.dump / 'candidates_display.npz', ids=demo, pool_ids=pool_ids, snapped=snapped,
                         view_ids=view_ids, roll_deg=degrees, display_k=display_k, shift=shift,
@@ -216,20 +218,21 @@ def main():
     middle = middle[np.argmax(raw[middle, win] - raw[middle, other])]
     use_frames = np.array([compare[0], middle, compare[-1]])
     cand = [other, win]
-    over, crop_res, crop_for, crop_back, crop_map = [], [], [], [], []
+    crop_res, crop_for, crop_back, crop_map = [], [], [], []
     for i in use_frames:
-        mesh, mt = nmesh(i)
+        mesh, mt = vmesh(i)
         pred, c, o, x = pair(i, pool['poses'][cand], mesh, mt, None)
-        rawres = np.where((pred > .001) & (depth[i] > .001), np.abs(pred - depth[i]), np.nan)
         res = np.where((c > .001) & (o > .001), np.abs(c - o), np.nan)
-        over.append(rawres)
         crop_res.append(res)
+        print(f'Frame {i+1}: display median residuals [A, B] (cm) '
+              f'{np.round(np.nanmedian(res, axis=(1, 2))*100, 2).tolist()}; '
+              f'replay geometric scores {np.round(raw[i, cand], 3).tolist()}')
         crop_for.append(pred)
         crop_back.append(c)
         crop_map.append(x)
     np.savez_compressed(a.dump / 'score_display.npz', step=si, ids=cand, frames=use_frames,
                         score_columns=np.flatnonzero(vis[:, cand].any(axis=1)),
-                        render=np.array(crop_for), residual=np.array(over),
+                        render=np.array(crop_for), geometry=geometry,
                         residual_crop=np.array(crop_res), crop_pred=np.array(crop_back), crop_xf=np.array(crop_map),
                         winner_pose=pool['poses'][win], anchor=pool['anchor'], leader=win)
     print(f'Refinement: candidate {hero+1}/{candidates}, {saved.sum()} kept. First/last: {errors[[0,-1],hero]} m')

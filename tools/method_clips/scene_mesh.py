@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Pose the FR3 display rig from the scene builder's lab-raw.glb with Blender.
 
-The Blender glTF importer restores the MJCF Z-up basis. This is a display
-mesh only; HECK's actual Panda render/crops are obtained in prepare.py.
+The Blender glTF importer restores the MJCF Z-up basis. Arm joints come from
+replay; the Robotiq opening comes from the corresponding recorded robot state.
 """
 import argparse
 import json
@@ -19,8 +19,16 @@ def main():
     p.add_argument('kinematics', type=Path)
     p.add_argument('motion', type=Path)
     p.add_argument('out', type=Path)
+    p.add_argument('--episode', type=Path, required=True, help='recording with per-frame robot state')
     args = p.parse_args()
     frames = np.load(args.motion)['joints']
+    opening = []
+    for i,q in enumerate(frames):
+        meta = json.loads((args.episode / 'frames' / f'{i:04d}_meta.json').read_text())
+        np.testing.assert_allclose(q, meta['qpos'], rtol=0, atol=1e-6)
+        # DROID records 1 − (gripper width / max width); the GLB rig takes
+        # the open fraction, 0 at closed and 1 at fully open.
+        opening.append(float(np.clip(1 - meta['robot_state']['gripper_position'],0,1)))
     kin = json.loads(args.kinematics.read_text())
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(args.glb.resolve()))
@@ -51,8 +59,13 @@ def main():
             if per_slot:
                 co[list(f.vertices)] = per_slot[f.material_index]
         colors.append(co)
-    for q in frames:
-        for name, angle in zip(names, [*q[:7], *kin['gripper']['samples_closed_to_open'][-1]]):
+    grip_table = np.asarray(kin['gripper']['samples_closed_to_open'])
+    for q, amount in zip(frames, opening, strict=True):
+        sample = amount * (len(grip_table) - 1)
+        lo = int(sample)
+        hi = min(lo+1, len(grip_table)-1)
+        grip_q = (1 - (sample-lo)) * grip_table[lo] + (sample-lo) * grip_table[hi]
+        for name, angle in zip(names, [*q[:7], *grip_q], strict=True):
             j = kin['joints'][name]
             node = bpy.data.objects[j['node']]
             turn = Quaternion(Vector(j['axis']), float(angle) - j['ref'])
@@ -71,7 +84,8 @@ def main():
             parts.append(p.reshape(-1, 3) @ matrix[:3, :3].T + matrix[:3, 3])
         vertices.append(np.concatenate(parts).astype(np.float32))
     np.savez_compressed(args.out, vertices=np.stack(vertices), faces=np.concatenate(faces),
-                        colors=np.concatenate(colors).astype(np.uint8))
+                        colors=np.concatenate(colors).astype(np.uint8),
+                        opening=np.asarray(opening), geometry='FR3 + Robotiq 2F-85')
 
 
 if __name__ == '__main__':

@@ -485,6 +485,8 @@ class Candidates:
 class Refine:
     def __init__(self, m, r, cand):
         self.m, self.r, self.cand = m, r, cand
+        if r['geometry'].item() != 'FR3 + Robotiq 2F-85':
+            raise ValueError('Regenerate refine_display.npz with the Robotiq rig')
         self.obs = m['depth'][0]
         self.renders = r['full_depth']
         self.pair_a = r['predicted']
@@ -501,21 +503,8 @@ class Refine:
         self.frame_pr = [depth_image(z, predicted=True) for z in self.pair_a]
 
     def project_pair(self, j):
-        it = self.it[j]
-        if it < len(self.pts):
-            pr, ob = self.pts[it]
-            return project(pr, self.k), project(ob,self.k), ob[:,2]
-        # Last-pose points: an actual back-projection of the last render and
-        # its corresponding observed crop. No network was called at iter 10.
-        vals = []
-        for dep in (self.pair_a[j],self.pair_b[j]):
-            px = coords((dep > .001) & np.isfinite(dep))
-            rng = np.random.default_rng(19)
-            px = px[rng.choice(len(px), min(1600,len(px)), replace=False)]
-            a = np.c_[px, np.ones(len(px))] @ np.linalg.inv(self.r['crop_xf'][j]).T
-            xy = a[:, :2] / a[:,2:]
-            vals.append((xy,dep[px[:,1],px[:,0]]))
-        return vals[0][0],vals[1][0],vals[1][1]
+        pr, ob = self.pts[j]
+        return project(pr, self.k), project(ob, self.k), ob[:, 2]
 
     def frame(self, j, crop=False, cloud=False):
         im = canvas()
@@ -604,7 +593,7 @@ class Refine:
 
 
 def exact_heatmap(pred, observed, residual, crop_pred, x, roi):
-    # Warp the scorer's own residual map back to the camera plane for shared
+    # Warp the Robotiq display residuals back to the camera plane for shared
     # framing. Edge pixels that aren't compared remain a neutral silhouette.
     hh, ww = pred.shape
     back = np.linalg.inv(x)
@@ -622,6 +611,8 @@ def exact_heatmap(pred, observed, residual, crop_pred, x, roi):
 
 class Score:
     def __init__(self, m, s, pool):
+        if s['geometry'].item() != 'FR3 + Robotiq 2F-85':
+            raise ValueError('Regenerate score_display.npz with the Robotiq rig')
         self.frames = s['frames']
         self.ids = s['ids']
         self.columns = s['score_columns']

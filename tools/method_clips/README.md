@@ -40,7 +40,8 @@ RAW_GLB=/path/to/scene-build/lab-raw.glb
 python tools/method_clips/replay.py "$EPISODE" "$DUMP" --refiner "$REFINER" --scorer "$SCORER"
 # In the Blender/bpy environment (uses the uncompressed output of tools/scene/build.py):
 /path/to/bpy-python tools/method_clips/scene_mesh.py \
-  "$RAW_GLB" static/scene/kinematics.json "$DUMP/motion.npz" "$DUMP/display_mesh.npz"
+  "$RAW_GLB" static/scene/kinematics.json "$DUMP/motion.npz" "$DUMP/display_mesh.npz" \
+  --episode "$EPISODE"
 # Back in the scratch GPU environment:
 python tools/method_clips/prepare.py "$DUMP" "$DUMP/display_mesh.npz"
 
@@ -64,15 +65,17 @@ and the 6 MB size limit, and writes `clips.json` with sizes and durations.
 - `iterations.npy` and `network_points.npy`: actual first-frame poses before
   each refiner call, the last corrected pose, and the actual sampled pairs fed
   to the refiner. `new_*.npz` contains the per-iteration poses for every birth.
-  The clip shows selected iterations and selected kept/pruned candidates. The
-  last-pose cloud is back-projected from the re-rendered depth and its crop
-  since the refiner did not take that final pair as input.
+  The clip shows selected iterations and kept/pruned candidates, but presents
+  point clouds back-projected from new FR3 + Robotiq display crops and the
+  corresponding observed depth, not the network input tensors.
 - `pool_*.npz`: the fixed candidate transforms, birth, raw geometric/learned
   scores, per-frame median/MAD-normalized scores, across-frame medians,
   ranks, fused leaderboard and adopted estimate at each update. Results in the
   clip are from update 10; the two poses were scored on frames 7–10. The three
-  residual examples are from frames 7, 8 and 10, using the actual geometric
-  score crop reprojected into the camera plane for display. The rank shown is
+  residual examples are from frames 7, 8 and 10. They are computed from the
+  FR3 + Robotiq depth and observed depth under the same poses and crop
+  protocol, then reprojected into the camera plane for display. They are not
+  the pixel residuals used to calculate the logged scores. The rank shown is
   a place in the full pool, not a ranking of just the two shown poses.
 - `episode.json`: the final transform and ICP-polished transform, along with
   trace, settings provenance, and checkpoint hashes. The local replay's
@@ -92,12 +95,23 @@ The candidate-generation clip uses the website's FR3/Robotiq display rig
 centroid-seeding calculation; each highlighted viewing direction and roll is
 read from the real rotation grid. The small multiples use persisted initial
 transforms after swept-box alignment or translation perturbation. The camera
-is pulled back for display without changing these transforms. HECK's
-network input renders, point clouds and scoring residuals use its actual
-Panda checkpoint geometry, not the display rig. This replay refines the first
-pool for ten iterations before scoring/pruning, and scores pose histories as
-available in its incremental window. It does not pretend to score a candidate
-on frames for which the inference implementation has no score.
+is pulled back for display without changing these transforms.
+
+**Display geometry vs. estimator geometry.** The clips render the FR3 and
+Robotiq 2F-85 used in the experiment, with the same rig as the website viewer
+and the gripper opening read from each recorded robot state (fully open in this
+episode). This includes the predicted depth, back-projected comparison clouds,
+retained-candidate thumbnails and illustrative residual heatmaps. In both this
+replay and the paper's real-robot replay, the estimator actually rendered a
+Panda arm **with its Franka hand included** for the refiner, learned scorer and
+geometric depth scoring. Both checkpoints were trained on that Panda/Franka
+geometry; the estimator only switched to FR3 + Robotiq for ICP. The clips show
+unchanged candidate poses, scores, medians and ranks from the real replay, not
+values recomputed on the display geometry.
+
+This replay refines the first pool for ten iterations before scoring/pruning
+and uses the incremental scoring window for later additions. It only shows
+scores where the replay scored a candidate on that frame.
 
 ## Preview test
 

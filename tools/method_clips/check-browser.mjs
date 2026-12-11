@@ -26,7 +26,7 @@ async function poll(fn, message) {
   throw Error(message || 'Timed out');
 }
 const names = ['motion', 'candidates', 'refine', 'score'];
-const sample = {motion: 4.02, candidates: 8.35, refine: 5.58, score: 1.75};
+const sample = {motion: 7.45, candidates: 17.4, refine: 11.45, score: 1.75};
 const response = [];
 const consoleEvents = [];
 const tests = [];
@@ -91,7 +91,7 @@ try {
         return cur.ready >= 2 && !cur.paused && cur.t > .08 && cur;
       }, `${tag}/${id}: did not autoplay once scrolled into view`);
       assert(v.loop && v.muted && v.inline && !v.error, JSON.stringify(v));
-      assert(v.width === 1280 && v.height === 720 && v.d >= 6 && v.d <= 15, JSON.stringify(v));
+      assert(v.width === 1280 && v.height === 720 && v.d >= 6 && v.d <= 22, JSON.stringify(v));
       // Play through a complete end-to-start wrap; no seek is needed, so this
       // also works with the Python server's non-range HTTP implementation.
       await onVideo(id, "s.scrollIntoView({block:'center',behavior:'instant'}); v.playbackRate=2;");
@@ -110,7 +110,7 @@ try {
   }
   for (const id of names) {
     for (const ext of ['mp4','jpg']) {
-      const rx=response.filter(r => r.url.endsWith(`/method/${id}.${ext}`));
+      const rx=response.filter(r => new URL(r.url).pathname.endsWith(`/method/${id}.${ext}`));
       assert(rx.some(r=>r.status === 200 || r.status === 206), `No successful HTTP response: ${id}.${ext}`);
       assert(rx.every(r=>r.status < 400), JSON.stringify(rx));
     }
