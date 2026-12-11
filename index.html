@@ -11,12 +11,12 @@
         content="Hand-Eye Calibration from Kinematics (HECK): markerless robot-to-camera calibration from depth, trained entirely in simulation.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="static/images/teaser.png">
-  <link rel="stylesheet" href="static/css/style.css?v=20261210181131">
-  <link rel="stylesheet" href="static/scene/scene.css?v=20261210203712">
+  <link rel="stylesheet" href="static/css/style.css?v=20261210205154">
+  <link rel="stylesheet" href="static/scene/scene.css?v=20261210205154">
   <script type="importmap">
     {"imports":{"three":"./static/scene/vendor/build/three.module.min.js"}}
   </script>
-  <script defer src="static/scene/lazy.js?v=20261210203712"></script>
+  <script defer src="static/scene/lazy.js?v=20261210205154"></script>
 </head>
 <body>
   <!--
@@ -151,10 +151,10 @@
               predicts a correction; HECK re-renders and repeats, then keeps the highest-scoring candidates.</p>
             <figure class="loop-figure">
               <video class="loop-video" autoplay muted playsinline loop preload="metadata"
-                     poster="static/videos/method/refine.jpg"
+                     poster="static/videos/method/refine.jpg?v=20261210204500"
                      aria-label="Rendered and observed depth are cropped and converted to point clouds, the refiner aligns them, and lower-ranked candidates fade out."
                      data-asset="Rendered and observed depth are cropped and converted to point clouds, the refiner aligns them, and lower-ranked candidates fade out.">
-                <source src="static/videos/method/refine.mp4?v=20261210202911" type="video/mp4">
+                <source src="static/videos/method/refine.mp4?v=20261210204500" type="video/mp4">
               </video>
             </figure>
           </section>
@@ -163,13 +163,15 @@
             <h3 id="method-score">4. Verify across configurations</h3>
             <p>HECK holds each transform fixed while scoring it on other joint configurations. It normalizes
               geometric depth agreement and learned scores per frame, takes the median across frames for each
-              score type, and averages their normalized ranks to choose the best-supported transform.</p>
+              score type, and averages their normalized ranks to choose the best-supported transform.
+              The heatmaps show the robot&rsquo;s own Robotiq gripper; the scores come from the original run, whose
+              networks rendered the Franka hand used in training.</p>
             <figure class="loop-figure">
               <video class="loop-video" autoplay muted playsinline loop preload="metadata"
-                     poster="static/videos/method/score.jpg"
+                     poster="static/videos/method/score.jpg?v=20261210204500"
                      aria-label="Two fixed transforms are compared with depth residuals across multiple configurations, then ranked using geometric and learned scores."
                      data-asset="Two fixed transforms are compared with depth residuals across multiple configurations, then ranked using geometric and learned scores.">
-                <source src="static/videos/method/score.mp4?v=20261210202911" type="video/mp4">
+                <source src="static/videos/method/score.mp4?v=20261210204500" type="video/mp4">
               </video>
             </figure>
           </section>
@@ -178,22 +180,18 @@
 
       <!-- ================= INTERACTIVE CALIBRATION ================= -->
       <section id="calibration" class="calibration" aria-labelledby="calibration-title"
-               data-stream="static/scene/streams/example.json" data-index="static/scene/streams/real/index.json">
-        <h2 class="tagline" id="calibration-title">Watch the Calibration</h2>
+               data-stream="static/scene/streams/real/pose_14.json">
+        <h2 class="tagline" id="calibration-title">Active Configuration Selection</h2>
         <div class="section">
-          <p>As the robot moves, each method refines the pose of the fixed ZED&nbsp;2i camera.
-            Purple depth points are placed using that estimate: the closer they align with the beige robot model,
-            the lower the average distance (ADD). The scene opens on a hard placement where both baselines end less accurate
-            than HECK; the menu has all 25, including those where HECK fails.</p>
+          <p>With live control of the robot, HECK also chooses where to move next: a policy trained in simulation
+            selects each configuration from the current estimate. We compare it with a scripted circular trajectory
+            that uses the same estimator (structured motion) and with a checkerboard routine, at 25 camera placements
+            and 8 steps each. HECK brings 76% of the placements below 2&nbsp;cm of error, versus 60% and 40%.</p>
+          <p>Below, the purple depth points are placed with each method&rsquo;s current estimate: the closer they lie to the
+            robot, the lower the average distance (ADD). This is one of the 25 placements, where structured
+            motion fails and the checkerboard takes longer to converge.</p>
         </div>
         <div class="cal-panel" role="group" aria-label="Calibration playback">
-          <div class="cal-toolbar cal-placement" data-cal="placement-panel" hidden>
-            <label>Camera placement <select data-cal="placement" aria-label="Camera placement"></select></label>
-            <details class="cal-provenance" data-cal="provenance" hidden>
-              <summary>Recording notes</summary>
-              <div data-cal="notes"></div>
-            </details>
-          </div>
           <div class="cal-toolbar">
             <div class="cal-methods" role="group" aria-label="Calibration method">
               <button type="button" data-method="checkerboard" aria-pressed="false" disabled>Checkerboard</button>
@@ -203,7 +201,7 @@
             <span class="cal-badge" data-cal="synthetic" hidden>Synthetic example data</span>
           </div>
           <div class="cal-stage" data-cal="stage">
-            <img class="cal-poster" data-cal="poster" src="static/scene/poster.webp?v=20261210203712" loading="lazy" decoding="async"
+            <img class="cal-poster" data-cal="poster" src="static/scene/poster.webp?v=20261210205231" loading="lazy" decoding="async"
                  alt="The robot model drawn over the recorded view from the fixed camera.">
             <img class="cal-rgb" data-cal="rgb" alt="Recorded view from the fixed camera" hidden>
             <p class="cal-loading" data-cal="loading" role="status">Loading interactive scene…</p>
@@ -228,93 +226,6 @@
         </div>
         <noscript><p>Enable JavaScript to play the interactive scene.</p></noscript>
       </section>
-
-      <!-- ================= COMPARISON ON A REAL ROBOT ================= -->
-      <div class="tagline" id="comparison">Checkerboard vs. HECK on a Real Robot</div>
-      <div class="section">
-        <p>
-          We compare three ways to calibrate the same camera on a Franka arm, at 25 ZED&nbsp;2i camera
-          placements. Each method starts from the same configuration and gets the same budget of 8 calibration
-          steps, each moving the arm and adding a frame. DROID's calibration routine supplies the reference.
-        </p>
-        <p>
-          The videos and overlays show one camera placement. The numbers are over all 25 placements after 8 steps:
-          median ADD, AUC@10&nbsp;cm, and the fraction of placements calibrated below 2&nbsp;cm. Over the steps,
-          the learned policy converges faster than structured motion and the checkerboard; no method has an
-          estimate after the first step.
-        </p>
-      </div>
-      <div class="compare-grid">
-        <div class="compare-card compare-checkerboard">
-          <div class="compare-name">Checkerboard</div>
-          <div class="compare-kind">Classic hand-eye calibration</div>
-          <dl class="compare-how">
-            <dt>Needs</dt><dd>A ChArUco board held in the gripper, and RGB images.</dd>
-            <dt>Motion</dt><dd>A predefined trajectory that keeps the board facing the camera.</dd>
-            <dt>Estimate</dt><dd>Hand-eye calibration from detected board corners. Fails when the board is not detected in enough views.</dd>
-          </dl>
-          <video class="gallery-video" muted playsinline loop preload="metadata"
-                 data-asset="Checkerboard routine at the showcase camera placement: the arm moves through the 8 steps with the board in the gripper. Same placement and framing as the other two videos in this row; sped up and synced if possible."
-                 data-aspect="16 / 9">
-            <source src="static/videos/compare/checkerboard.mp4" type="video/mp4">
-          </video>
-          <img src="static/images/compare/checkerboard.png"
-               data-asset="Result at the showcase placement: the robot model under the checkerboard's final estimate overlaid on the camera image or depth points, with its ADD."
-               data-aspect="16 / 9"
-               alt="Robot model under the checkerboard estimate overlaid on the camera view.">
-          <div class="compare-stats">
-            <div><b>2.34</b><span>median ADD (cm)</span></div>
-            <div><b>61.3</b><span>AUC (%)</span></div>
-            <div><b>40%</b><span>below 2&nbsp;cm</span></div>
-          </div>
-        </div>
-        <div class="compare-card compare-structured">
-          <div class="compare-name">Structured Motion</div>
-          <div class="compare-kind">Our estimator, scripted motion</div>
-          <dl class="compare-how">
-            <dt>Needs</dt><dd>Depth images, joint configurations, and the robot model. No board.</dd>
-            <dt>Motion</dt><dd>A fixed circular trajectory of the gripper, the same at every placement.</dd>
-            <dt>Estimate</dt><dd>The HECK estimator, verifying candidates across the visited configurations.</dd>
-          </dl>
-          <video class="gallery-video" muted playsinline loop preload="metadata"
-                 data-asset="Structured motion at the showcase camera placement: the scripted circular trajectory over the 8 steps. Same placement and framing as the other two videos."
-                 data-aspect="16 / 9">
-            <source src="static/videos/compare/structured.mp4" type="video/mp4">
-          </video>
-          <img src="static/images/compare/structured.png"
-               data-asset="Result at the showcase placement: the robot model under structured motion's final estimate overlaid on the camera image or depth points, with its ADD."
-               data-aspect="16 / 9"
-               alt="Robot model under the structured-motion estimate overlaid on the camera view.">
-          <div class="compare-stats">
-            <div><b>1.79</b><span>median ADD (cm)</span></div>
-            <div><b>59.9</b><span>AUC (%)</span></div>
-            <div><b>60%</b><span>below 2&nbsp;cm</span></div>
-          </div>
-        </div>
-        <div class="compare-card compare-ours">
-          <div class="compare-name">HECK (Ours)</div>
-          <div class="compare-kind">Our estimator, learned motion</div>
-          <dl class="compare-how">
-            <dt>Needs</dt><dd>Depth images, joint configurations, and the robot model. No board.</dd>
-            <dt>Motion</dt><dd>A policy trained in simulation picks each next configuration from the current estimate.</dd>
-            <dt>Estimate</dt><dd>Candidates verified across configurations, updated after every frame.</dd>
-          </dl>
-          <video class="gallery-video" muted playsinline loop preload="metadata"
-                 data-asset="HECK at the showcase camera placement: the configurations chosen by the learned policy over the 8 steps, ideally with an inset of the estimate converging on the depth points. Same placement and framing as the other two videos."
-                 data-aspect="16 / 9">
-            <source src="static/videos/compare/ours.mp4" type="video/mp4">
-          </video>
-          <img src="static/images/compare/ours.png"
-               data-asset="Result at the showcase placement: the robot model under HECK's final estimate overlaid on the camera image or depth points, with its ADD."
-               data-aspect="16 / 9"
-               alt="Robot model under the HECK estimate overlaid on the camera view.">
-          <div class="compare-stats">
-            <div><b>1.49</b><span>median ADD (cm)</span></div>
-            <div><b>77.9</b><span>AUC (%)</span></div>
-            <div><b>76%</b><span>below 2&nbsp;cm</span></div>
-          </div>
-        </div>
-      </div>
 
       <div class="chart chart-narrow" data-chart="online-steps"></div>
 

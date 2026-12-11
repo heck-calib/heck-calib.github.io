@@ -8,8 +8,8 @@ const source = name => new URL(name, scene);
 const three = source('vendor/build/three.module.min.js');
 registerHooks({ resolve: (id, context, next) => next(id === 'three' ? three.href : id, context) });
 const THREE = await import(three.href);
-const { normalizeStream, normalizeIndex, checkerboardMatteZoom } = await import(source('stream.js').href);
-const { cameraMatrix, boardMatrix, buildRig, surfaceSampler, BASE_TO_WORLD } = await import(source('rig.js').href);
+const { normalizeStream, checkerboardMatteZoom } = await import(source('stream.js').href);
+const { cameraMatrix, boardMatrix, detectedBoardMatrix, buildRig, surfaceSampler, BASE_TO_WORLD } = await import(source('rig.js').href);
 const json = async name => JSON.parse(await readFile(source(name), 'utf8'));
 const kin = await json('kinematics.json');
 const recording = await json('streams/example.json');
@@ -43,14 +43,6 @@ assert.equal(partial.hz, 30);
 assert.equal(partial.source, 'QA');
 assert.deepEqual(partial.notes, ['Field note']);
 assert.throws(() => normalizeStream({ ...modified, path_hz: 0 }, kin, baseURL), /path_hz/);
-const idx = { version: 1, default: 'b', placements: [
-  { id: 'a', label: 'A', stream: 'a.json', final_add_cm: { heck: null } },
-  { id: 'b', label: 'B', stream: 'subdir/b.json' },
-] };
-const placements = normalizeIndex(idx, new URL('real/index.json', baseURL));
-assert.equal(placements.default, 'b');
-assert.equal(placements.placements[1].url, new URL('real/subdir/b.json', baseURL).href);
-assert.throws(() => normalizeIndex({ ...idx, default: 'missing' }, baseURL), /index default/);
 const rgba = new Uint8Array(200 * 100 * 4);
 for (let y = 0; y < 100; y++) for (let x = 0; x < 200; x++) {
   const shade = x < 13 || x >= 187 || y < 6 || y >= 94 ? 30 : 160;
@@ -87,6 +79,14 @@ const reportedPrintCenter = new THREE.Vector3(0, -.003, 0).applyMatrix4(boardMat
 assert(reportedPrintCenter.distanceTo(new THREE.Vector3(.205, 0, -.11).applyMatrix4(BASE_TO_WORLD)) < 1e-9);
 b.steps[4].board_in_tcp[3][0] = .9;
 assert.throws(() => normalizeStream(boardFixture, kin, baseURL), /board_in_tcp/);
+
+// A recognised board frame is the camera pose times its pose in the OpenCV camera frame.
+const seenBoard = [[1, 0, 0, .1], [0, 1, 0, -.2], [0, 0, 1, 1.5], [0, 0, 0, 1]];
+const seenOrigin = new THREE.Vector3().setFromMatrixPosition(
+  detectedBoardMatrix(recording.camera.T_base_camera_true, seenBoard));
+const seenInView = seenOrigin.applyMatrix4(cameraMatrix(recording.camera.T_base_camera_true).invert());
+assert(seenInView.distanceTo(new THREE.Vector3(.1, .2, -1.5)) < 1e-9);
+assert.equal(normalized.methods.checkerboard[0].boardInCamera, null);
 
 const truth = cameraMatrix(recording.camera.T_base_camera_true);
 const forward = new THREE.Vector3(0, 0, -1).transformDirection(truth);

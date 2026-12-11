@@ -23,6 +23,12 @@ export function boardMatrix(rows) {
     .premultiply(BASE_TO_WORLD).multiply(WORLD_TO_BASE);
 }
 
+// Pose of the OpenCV board frame recognised in an image, seen through the fixed camera.
+export function detectedBoardMatrix(cameraRows, boardRows) {
+  return new THREE.Matrix4().set(...boardRows.flat())
+    .premultiply(new THREE.Matrix4().set(...cameraRows.flat())).premultiply(BASE_TO_WORLD);
+}
+
 export function buildRig(model, kin) {
   const byJoint = name => {
     const j = kin.joints[name];

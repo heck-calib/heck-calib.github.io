@@ -14,7 +14,7 @@ Images: PNG or JPG about 2000 px wide; paper figures can be exported from their 
 Paper figures are already exported into `static/images/` (`teaser.png`, `pipeline.png`); re-export them if the figures change.
 
 The analysis charts (median ADD over steps, ablation, number of candidates) are drawn natively
-from `static/data/charts.json`, with hover tooltips and a table view. Edit the numbers there. Two
+from `static/data/charts.json`, with hover tooltips. Edit the numbers there. Two
 open items for the collaborator are marked `COLLABORATOR TODO` in that file:
 
 - the ablation bars need their error bars (`error`, plus what they are in `error_kind`);
@@ -25,12 +25,6 @@ Still missing:
 
 | Path | Section | What |
 | --- | --- | --- |
-| `static/videos/compare/checkerboard.mp4` | Checkerboard vs. HECK | Checkerboard routine at one showcase camera placement, 8 steps, board in the gripper. 16:9, sped up. Use the same placement and framing for all three videos, synced if possible; pick one where HECK succeeds and the checkerboard struggles. |
-| `static/videos/compare/structured.mp4` | Checkerboard vs. HECK | Same placement, scripted circular trajectory. |
-| `static/videos/compare/ours.mp4` | Checkerboard vs. HECK | Same placement, configurations chosen by the learned policy; ideally an inset of the estimate converging on the depth points. |
-| `static/images/compare/checkerboard.png` | Checkerboard vs. HECK | Robot model under the checkerboard's final estimate overlaid on the camera image or depth points at that placement, with its ADD. 16:9. |
-| `static/images/compare/structured.png` | Checkerboard vs. HECK | Same, structured motion's final estimate. |
-| `static/images/compare/ours.png` | Checkerboard vs. HECK | Same, HECK's final estimate. |
 | `static/videos/offline/droid.mp4` | Recorded data | DROID-100 episode with the robot mask under the HECK estimate drawn on **every frame** (purple `#995bc6` fill at ~45% opacity plus a solid outline). Full episode or a 10-20 s clip. |
 | `static/videos/offline/robokeygen.mp4` | Recorded data | Same, a RoboKeyGen sequence. |
 | `static/videos/offline/inhouse.mp4` | Recorded data | Same, an In-House sequence. |
@@ -70,11 +64,8 @@ Other things still open in `index.html` (search for `TODO`):
 
 ## Interactive calibration playback
 
-The interactive scene is built and currently plays a clearly labeled synthetic
-example when measured recordings are unavailable. Add placement JSON (and
-optional points/RGB) under `static/scene/streams/`. Set `data-stream` on
-`#calibration` to a single JSON, or set `data-index` to the placement index for
-a selector and keep `data-stream` as fallback. No GLB, video, or viewer changes
-are needed.
+The interactive scene plays the recorded runs of one camera placement
+(placement 14). To show another, add its JSON, points and photos under
+`static/scene/streams/` and set `data-stream` on `#calibration`.
 See [stream format and writer](static/scene/STREAM_FORMAT.md) and
 [scene asset credits](static/scene/CREDITS.md).

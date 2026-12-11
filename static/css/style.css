@@ -555,32 +555,6 @@ body { color: var(--heck-ink); }
 .bibtex-code code { color: var(--heck-ink); }
 .footer { border-top-color: #e0e0e0; }
 
-/* Checkerboard / structured motion / HECK comparison. Method colors follow the
-   paper's online-calibration plot: orange checkerboard, green structured motion, purple HECK. */
-.compare-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin: 10px 0 6px; }
-.compare-card {
-  display: flex; flex-direction: column; gap: 12px;
-  background: var(--heck-panel); border-radius: 15px; padding: 18px 16px 16px;
-  border-top: 5px solid var(--method-color); box-sizing: border-box; min-width: 0;
-}
-.compare-checkerboard { --method-color: #e8bc95; --method-ink: #a87048; }
-.compare-structured   { --method-color: #93bea6; --method-ink: #588870; }
-.compare-ours         { --method-color: var(--heck-purple); --method-ink: var(--heck-purple-dark); background: #f6f0fa; }
-.compare-name { font-size: 20px; font-weight: 700; color: var(--method-ink); }
-.compare-kind { font-size: 13px; color: #777; margin-top: -10px; }
-.compare-how { margin: 0; font-size: 14px; line-height: 1.5; display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; }
-.compare-how dt { font-weight: 700; color: var(--heck-ink); }
-.compare-how dd { margin: 0; color: #444; }
-.compare-card video, .compare-card img { width: 100%; border-radius: 10px; box-shadow: none; }
-.compare-card .asset-placeholder { border-radius: 10px; min-height: 0; padding: 12px; }
-.compare-card .asset-placeholder .ph-desc { font-size: 12px; }
-.compare-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: auto; text-align: center; }
-.compare-stats div { background: #fff; border-radius: 8px; padding: 8px 4px; }
-.compare-stats b { display: block; font-size: 22px; color: var(--method-ink); }
-.compare-stats span { display: block; font-size: 11.5px; color: #666; line-height: 1.3; }
-.compare-caption { text-align: center; margin-bottom: 20px; }
-@media (max-width: 860px) { .compare-grid { grid-template-columns: 1fr; } }
-.compare-card .asset-placeholder { aspect-ratio: auto !important; min-height: 150px; }
 .video-item .item-label { font-size: 13px; color: #555; margin: 0 4px 8px; }
 /* Figures carry no captions; keep the gap to the next block that the caption used to give. */
 figure { margin: 20px 0 44px; }
@@ -646,5 +620,5 @@ figure { margin: 20px 0 44px; }
 .chart-tip-key { width: 14px; border-top: 2.5px solid var(--key-color); }
 .chart-tip-key.is-dashed { border-top-style: dashed; }
 .chart-tip-key.is-dotted { border-top-style: dotted; border-top-width: 3px; }
-.compare-grid + .chart, .chart-narrow { margin-top: 32px; }
+.chart-narrow { margin-top: 36px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

@@ -81,31 +81,14 @@ export function normalizeStream(data, kin, streamURL) {
       };
       const board = s.board_in_tcp ?? boardInTCP;
       requireThat(board === null || (method === 'checkerboard' && rigid(board)), `${id}: board_in_tcp`);
-      return { q, path, boardInTCP: board, gripper: s.gripper ?? METHODS[method].grip, estimate: s.T_base_camera_est,
+      const seen = s.board_in_camera ?? null;
+      requireThat(seen === null || (method === 'checkerboard' && rigid(seen)), `${id}: board_in_camera`);
+      return { q, path, boardInTCP: board, boardInCamera: seen, gripper: s.gripper ?? METHODS[method].grip, estimate: s.T_base_camera_est,
         add: s.add_cm ?? null, points: readURL('points'), rgb: readURL('rgb') };
     });
   }
   requireThat(Object.keys(normalized).length, 'no method data');
   return { synthetic: data.synthetic, placement: data.placement, camera, methods: normalized, hz, source, notes };
-}
-
-// Index entries are metadata only; the JSON and any media for a placement are
-// fetched only when selected. The index URL is the parent of relative stream URLs.
-export function normalizeIndex(data, url) {
-  requireThat(data?.version === 1 && Array.isArray(data.placements) && data.placements.length, 'placements index');
-  const ids = new Set();
-  const placements = data.placements.map(entry => {
-    requireThat(typeof entry?.id === 'string' && entry.id && !ids.has(entry.id) &&
-      typeof entry.label === 'string' && entry.label && typeof entry.stream === 'string' && entry.stream,
-    'placement index entry');
-    requireThat(entry.note === undefined || typeof entry.note === 'string', 'placement note');
-    ids.add(entry.id);
-    const stream = new URL(entry.stream, url);
-    requireThat(['http:', 'https:'].includes(stream.protocol), 'placement stream URL must use HTTP(S)');
-    return { id: entry.id, label: entry.label, url: stream.href, note: entry.note ?? '' };
-  });
-  requireThat(ids.has(data.default), 'placements index default');
-  return { default: data.default, placements };
 }
 
 // The measured Checkerboard HD2K images are remapped to the wider HD720

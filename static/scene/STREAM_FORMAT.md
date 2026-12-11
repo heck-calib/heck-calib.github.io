@@ -59,7 +59,7 @@ The JSON above gives the format only; the full nine-frame synthetic example is
   from step 0.
 - Optional top-level `path_hz` is a positive number in Hz (default: 30 if
   omitted); `source` is a provenance string; `notes` is an array of strings.
-  The UI shows provenance and notes under **Recording notes**.
+  The page does not display either.
 - A step may include `path`: an array of intermediate 7-vectors, in the same
   `joint_names` order, sampled at `path_hz`. The path is from the previous
   step's `q` to this step's `q`. **Both endpoints are excluded**; step 0 has no
@@ -84,6 +84,15 @@ The JSON above gives the format only; the full nine-frame synthetic example is
   `board_in_tcp` can override the method-level grasp if it changes during
   a run; if neither is present the viewer uses its schematic default grasp.
   These poses are for drawing the board, not inputs to the estimate or ADD.
+- A Checkerboard step may also include `board_in_camera`, a rigid row-major
+  4×4 transform in metres from that same OpenCV ChArUco board frame to the
+  rectified OpenCV camera frame (`p_camera = board_in_camera @ p_board`). It
+  is a pose recovered from that step’s own RGB image, supplied only when the
+  real run recognised the board in that image. It is not inferred from the
+  TCP grasp or carried forward when a new image has no detection. It shares
+  the optical frame of the published JPEG; apply the JPEG-scaled intrinsics
+  to draw the axes. The pose is independent of the cumulative calibration
+  estimate, which can be missing or unchanged on this step.
 - `T_base_camera_est` is required but may be `null` for **no estimate yet**.
   The viewer hides the estimated frustum, points and ADD for null estimates.
 - `add_cm`, optional nonnegative number (or `null` to omit), is the ADD in
@@ -122,40 +131,16 @@ The JSON above gives the format only; the full nine-frame synthetic example is
   geometry are schematic. The badge refers to the calibration stream, not the
   choice of depth visualization.
 
-## Publish placements
+## Publish a placement
 
-1. Write one JSON per placement under `static/scene/streams/` and put any
+1. Write the placement's JSON under `static/scene/streams/` and put any
    binary point and JPEG files at their relative URLs. Supply the true
    reference pose in addition to estimates.
-2. For one placement, set `data-stream="static/scene/streams/<placement>.json"`
-   on `#calibration` in `index.html`. No Blender or JS changes are needed.
-3. To publish a collection, set `data-index="static/scene/streams/real/index.json"`
-   on the same section, keeping `data-stream` as the fallback. The index uses
-   the following v1 form (the example numbers illustrate the schema only):
+2. Set `data-stream="static/scene/streams/<placement>.json"` on `#calibration`
+   in `index.html`. No Blender or JS changes are needed. The page shows one
+   placement, currently `real/pose_14.json`.
 
-```json
-{
-  "version": 1,
-  "default": "pose_01",
-  "placements": [
-    {
-      "id": "pose_01",
-      "label": "Placement 1",
-      "stream": "pose_01.json",
-      "final_add_cm": { "checkerboard": null, "structured": 1.8, "heck": 1.5 },
-      "note": "Optional placement note"
-    }
-  ]
-}
-```
-
-`default` refers to an entry ID. Each `stream` URL resolves relative to the
-index. The selector lists all entries, including those with missing method
-results; `final_add_cm` is summary metadata, with `null` for a missing value.
-It does not override the step data. The viewer fetches only the selected
-placement's stream, falling back to `data-stream` if the index or its default
-placement cannot load. Preview over HTTP(S); files load near the scene, not
-at page startup.
+Preview over HTTP(S); files load near the scene, not at page startup.
 
 [`tools/make_stream.py`](../../tools/make_stream.py) is an adaptable stdlib + NumPy
 writer. You can import `write_stream` and `write_points`, or run:

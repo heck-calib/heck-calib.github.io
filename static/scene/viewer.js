@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/examples/jsm/libs/meshopt_decoder.module.js';
-import { METHODS, fetchJSON, normalizeStream, normalizeIndex, checkerboardMatteZoom } from './stream.js';
-import { cameraMatrix, boardMatrix, buildRig, surfaceSampler, CV_TO_VIEW } from './rig.js';
+import { METHODS, fetchJSON, normalizeStream, checkerboardMatteZoom } from './stream.js';
+import { cameraMatrix, boardMatrix, detectedBoardMatrix, buildRig, surfaceSampler, CV_TO_VIEW } from './rig.js';
 
 const asset = name => new URL(name, import.meta.url).href;
 const ROBOT_DEPTH = 1, OCCLUDER_DEPTH = 2;
@@ -89,6 +89,30 @@ function depthSampler(renderer, scene, camera, k) {
   return sample;
 }
 
+// The recognised board frame, in the usual colours: x red, y green, z blue.
+function makeBoardAxes(length = .11) {
+  const axes = new THREE.Group();
+  const up = new THREE.Vector3(0, 1, 0);
+  const add = (geometry, color, direction, at, renderOrder) => {
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, depthTest: false,
+      depthWrite: false, transparent: true, toneMapped: false }));
+    mesh.quaternion.setFromUnitVectors(up, direction);
+    mesh.position.copy(direction).multiplyScalar(at);
+    mesh.renderOrder = renderOrder;
+    axes.add(mesh);
+  };
+  const tip = .026;
+  // A white halo keeps the axes readable over the black and white squares. z is drawn first.
+  for (const [grow, order] of [[.0022, 7], [0, 8]]) {
+    [[0x2f6fde, 0, 0, 1], [0x1fa34a, 0, 1, 0], [0xe03131, 1, 0, 0]].forEach(([color, x, y, z], i) => {
+      const direction = new THREE.Vector3(x, y, z), paint = grow ? 0xffffff : color;
+      add(new THREE.CylinderGeometry(.0032 + grow, .0032 + grow, length - tip, 12), paint, direction, (length - tip) / 2, order + i / 10);
+      add(new THREE.ConeGeometry(.0088 + grow, tip + 2 * grow, 16), paint, direction, length - tip / 2, order + i / 10);
+    });
+  }
+  return axes;
+}
+
 function makeCloud() {
   const geometry = new THREE.BufferGeometry();
   const buffer = new THREE.BufferAttribute(new Float32Array(60000 * 3), 3).setUsage(THREE.DynamicDrawUsage);
@@ -102,8 +126,8 @@ function makeCloud() {
   ctx.arc(8, 8, 7.5, 0, Math.PI * 2);
   ctx.fill();
   const cloud = new THREE.Points(geometry, new THREE.PointsMaterial({ color: 0x995bc6,
-    size: 2.35, sizeAttenuation: false, map: new THREE.CanvasTexture(circle), alphaTest: .5,
-    depthWrite: false, toneMapped: false }));
+    size: 3, sizeAttenuation: false, map: new THREE.CanvasTexture(circle), alphaTest: .5,
+    depthTest: false, depthWrite: false, toneMapped: false })); // never hidden by the robot model
   cloud.frustumCulled = false;
   cloud.renderOrder = 5;
   cloud.setPoints = xyz => {
@@ -165,8 +189,7 @@ export async function mountCalibration(root) {
   photoFrame.hidden = true;
   rgb.before(photoFrame);
   photoFrame.append(rgb);
-  const fallbackURL = new URL(root.dataset.stream, document.baseURI);
-  const indexURL = root.dataset.index ? new URL(root.dataset.index, document.baseURI) : null;
+  const streamURL = new URL(root.dataset.stream, document.baseURI);
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -177,29 +200,23 @@ export async function mountCalibration(root) {
   const canvas = renderer.domElement;
   canvas.setAttribute('aria-label', 'Calibration scene from the fixed camera.');
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  let model, kin, placementIndex, first, initialStream;
+  let model, kin, initialStream;
   async function readStream(url) {
     const data = normalizeStream(await fetchJSON(url), kin, url);
     for (const steps of Object.values(data.methods)) for (const step of steps) {
       step.matrix = step.estimate === null ? null : cameraMatrix(step.estimate);
+      step.seenBoard = step.boardInCamera === null ? null : detectedBoardMatrix(data.camera.T_base_camera_true, step.boardInCamera);
       step.targetBoard = step.boardInTCP === null ? null : boardMatrix(step.boardInTCP);
     }
     return data;
   }
   try {
-    const [gltf, metadata, indexData] = await Promise.all([
+    const [gltf, metadata] = await Promise.all([
       loader.loadAsync(asset('lab.glb')), fetchJSON(asset('kinematics.json')),
-      indexURL ? fetchJSON(indexURL).then(data => normalizeIndex(data, indexURL)).catch(() => null) : null,
     ]);
     model = gltf.scene;
     kin = metadata;
-    placementIndex = indexData;
-    first = placementIndex?.placements.find(item => item.id === placementIndex.default);
-    if (first) {
-      try { initialStream = await readStream(first.url); }
-      catch (error) { console.warn('HECK scene: using the example placement:', error); first = null; }
-    }
-    if (!initialStream) initialStream = await readStream(fallbackURL);
+    initialStream = await readStream(streamURL);
   } catch (error) {
     renderer.dispose();
     throw error;
@@ -242,6 +259,8 @@ export async function mountCalibration(root) {
   };
   const clouds = makeCloud();
   scene.add(clouds);
+  const axes = makeBoardAxes();
+  scene.add(axes);
   const estimate = new THREE.Matrix4();
   const startPos = new THREE.Vector3(), endPos = startPos.clone(), pos = startPos.clone();
   const startRot = new THREE.Quaternion(), endRot = startRot.clone(), rot = startRot.clone();
@@ -250,22 +269,26 @@ export async function mountCalibration(root) {
   const buttons = [...root.querySelectorAll('[data-method]')];
   const slider = root.querySelector('#cal-step');
   const playButton = ui('play');
-  const speedSelect = ui('speed'), placementSelect = ui('placement');
+  const speedSelect = ui('speed');
   const adds = ui('add'), addLabel = ui('add-label');
   const offScreen = document.createElement('small');
   offScreen.textContent = 'Estimate is off screen';
   offScreen.className = 'cal-off-screen';
   offScreen.hidden = true;
   adds.after(offScreen);
+  const boardChip = document.createElement('div');
+  boardChip.className = 'cal-board';
+  boardChip.hidden = true;
+  stage.append(boardChip);
   const projection = new THREE.Matrix4(), cropProjection = new THREE.Matrix4(), cloudClip = new THREE.Matrix4();
   const homogeneous = new THREE.Vector4();
   const matteZoom = new Map(), photos = new Map();
-  let stream, optical, inverseTrue, readDepth, method, selected;
+  let stream, optical, inverseTrue, readDepth, method;
   let current, index = 0, playing = false, nextAt = 0, photosFor = null, photoFailed = false, lastZoom = 1;
   let active = !('IntersectionObserver' in window), inFrame = active, autoplay = !reduceMotion.matches;
   let transition = null, dirtyPose = true, frame = 0, width = 1, height = 1;
   let nextSample = 0, lastCloud = null, dirtyView = true, lastMeasurement = null;
-  let placementToken = 0, hasFrame = false;
+  let hasFrame = false;
   const cache = new Map();
 
   function requestFrame() {
@@ -286,6 +309,16 @@ export async function mountCalibration(root) {
       requestFrame();
     }).catch(error => console.warn('HECK scene: using rendered depth instead of optional points:', error));
     return null;
+  }
+
+  // The board is recognised in captured images, so nothing is drawn while the arm moves.
+  function setBoardReadout(m) {
+    const captured = method === 'checkerboard' && !stream.synthetic && Boolean(m);
+    axes.visible = captured && Boolean(m.seenBoard);
+    if (axes.visible) applyMatrix(axes, m.seenBoard);
+    boardChip.hidden = !captured;
+    boardChip.textContent = axes.visible ? 'Board recognized' : 'Board not recognized';
+    boardChip.classList.toggle('is-missing', !axes.visible);
   }
 
   function setReadout(m) {
@@ -436,9 +469,8 @@ export async function mountCalibration(root) {
     jump(0);
   }
 
-  function selectStream(data, entry) {
+  function selectStream(data) {
     stream = data;
-    selected = entry;
     const trueMatrix = cameraMatrix(data.camera.T_base_camera_true);
     const k = data.camera.intrinsics;
     inverseTrue = trueMatrix.clone().invert();
@@ -448,14 +480,6 @@ export async function mountCalibration(root) {
     readDepth = depthSampler(renderer, scene, optical.clone(), k);
     ui('synthetic').hidden = !data.synthetic;
     panel.setAttribute('aria-label', `${data.placement} calibration playback`);
-    const notes = [...new Set([data.source, entry?.note, ...data.notes].filter(Boolean))];
-    ui('provenance').open = false;
-    ui('provenance').hidden = !notes.length;
-    ui('notes').replaceChildren(...notes.map(text => {
-      const p = document.createElement('p');
-      p.textContent = text;
-      return p;
-    }));
     cache.clear();
     matteZoom.clear();
     photos.clear();
@@ -560,6 +584,7 @@ export async function mountCalibration(root) {
         setPose(current);
         droid.updateMatrixWorld(true);
       }
+      setBoardReadout(transition ? null : current);
       renderer.shadowMap.needsUpdate = true;
       dirtyView = true;
       dirtyPose = false;
@@ -663,35 +688,7 @@ export async function mountCalibration(root) {
     ui('loading').hidden = false;
   });
   photoFrame.after(canvas);
-  selectStream(initialStream, first);
+  selectStream(initialStream);
   resize();
   if (inFrame && autoplay) beginPlaying();
-
-  ui('placement-panel').hidden = !placementIndex && ui('provenance').hidden;
-  placementSelect.parentElement.hidden = !placementIndex;
-  if (placementIndex) {
-    const options = placementIndex.placements;
-    placementSelect.replaceChildren(...options.map(entry => new Option(entry.label, entry.id)));
-    placementSelect.value = first?.id ?? '';
-    placementSelect.addEventListener('change', async () => {
-      const entry = options.find(item => item.id === placementSelect.value);
-      const token = ++placementToken;
-      userPause();
-      ui('loading').textContent = 'Loading placement…';
-      ui('loading').hidden = false;
-      try {
-        const data = await readStream(entry.url);
-        if (token !== placementToken) return;
-        selectStream(data, entry);
-        ui('loading').hidden = true;
-        autoplay = !reduceMotion.matches;
-        if (autoplay && inFrame) beginPlaying();
-      } catch (error) {
-        if (token !== placementToken) return;
-        placementSelect.value = selected?.id ?? '';
-        ui('loading').textContent = 'That placement could not be loaded.';
-        console.warn('HECK scene: could not load selected placement:', error);
-      }
-    });
-  }
 }
