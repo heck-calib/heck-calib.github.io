@@ -751,15 +751,16 @@ class Score:
 # the new shot and its labels appear. Adjacent orientation samples can cut
 # directly because their marker, roll, and pose should switch together.
 DURATIONS = {
-    'motion': ([.72,.72,.72,2.15,1.63,1.52], 1.50),
-    'candidates': ([.97]*6 + [1.25,.84,.62], 1.50),
-    'refine': ([.95,.88,.52,.42,.42,.42,.67,1.00], 1.50),
-    'score': ([2.55,1.14,1.10,1.25,1.06], 1.50),
+    'motion': ([1.4,1.4,1.4,3.9,3.0,2.9], 2.4),
+    'candidates': ([1.8]*6 + [2.3,1.7,1.4], 2.4),
+    'refine': ([2.0,1.9,1.2,1.0,1.0,1.0,1.4,2.0], 2.4),
+    'score': ([4.6,2.4,2.4,2.6,2.2], 2.4),
 }
+FADE = 12  # frames
 
 
 def stage_transition(clip, j):
-    return 0 if clip == 'candidates' and (j < 5 or j > 5) else 8
+    return 0 if clip == 'candidates' and (j < 5 or j > 5) else FADE
 
 
 def stage_starts(clip):

@@ -16,7 +16,7 @@
   <script type="importmap">
     {"imports":{"three":"./static/scene/vendor/build/three.module.min.js"}}
   </script>
-  <script defer src="static/scene/lazy.js"></script>
+  <script defer src="static/scene/lazy.js?v=20261210202911"></script>
 </head>
 <body>
   <!--
@@ -124,7 +124,7 @@
                      poster="static/videos/method/motion.jpg"
                      aria-label="Three recorded depth frames, their moving-region mask, and its center in 3D."
                      data-asset="Three recorded depth frames, their moving-region mask, and its center in 3D.">
-                <source src="static/videos/method/motion.mp4" type="video/mp4">
+                <source src="static/videos/method/motion.mp4?v=20261210202911" type="video/mp4">
               </video>
             </figure>
           </section>
@@ -139,7 +139,7 @@
                      poster="static/videos/method/candidates.jpg"
                      aria-label="The viewing-direction grid and in-plane rotations, followed by candidate robots placed over the observed depth points."
                      data-asset="The viewing-direction grid and in-plane rotations, followed by candidate robots placed over the observed depth points.">
-                <source src="static/videos/method/candidates.mp4" type="video/mp4">
+                <source src="static/videos/method/candidates.mp4?v=20261210202911" type="video/mp4">
               </video>
             </figure>
           </section>
@@ -154,7 +154,7 @@
                      poster="static/videos/method/refine.jpg"
                      aria-label="Rendered and observed depth are cropped and converted to point clouds, the refiner aligns them, and lower-ranked candidates fade out."
                      data-asset="Rendered and observed depth are cropped and converted to point clouds, the refiner aligns them, and lower-ranked candidates fade out.">
-                <source src="static/videos/method/refine.mp4" type="video/mp4">
+                <source src="static/videos/method/refine.mp4?v=20261210202911" type="video/mp4">
               </video>
             </figure>
           </section>
@@ -169,7 +169,7 @@
                      poster="static/videos/method/score.jpg"
                      aria-label="Two fixed transforms are compared with depth residuals across multiple configurations, then ranked using geometric and learned scores."
                      data-asset="Two fixed transforms are compared with depth residuals across multiple configurations, then ranked using geometric and learned scores.">
-                <source src="static/videos/method/score.mp4" type="video/mp4">
+                <source src="static/videos/method/score.mp4?v=20261210202911" type="video/mp4">
               </video>
             </figure>
           </section>
@@ -220,7 +220,7 @@
             </div>
             <label class="cal-speed" data-cal="speed-wrap" hidden>Speed
               <select data-cal="speed" aria-label="Playback speed">
-                <option value="0.5">0.5×</option><option value="1" selected>1×</option>
+                <option value="0.5" selected>0.5×</option><option value="1">1×</option>
                 <option value="2">2×</option><option value="4">4×</option>
               </select>
             </label>

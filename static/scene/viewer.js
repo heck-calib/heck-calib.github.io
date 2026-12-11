@@ -8,7 +8,7 @@ import { cameraMatrix, boardMatrix, buildRig, surfaceSampler, CV_TO_VIEW } from 
 const asset = name => new URL(name, import.meta.url).href;
 const ROBOT_DEPTH = 1, OCCLUDER_DEPTH = 2;
 const NEAR = 0.025, FAR = 20;
-const STEP_MS = 1050, GLIDE_MS = 630, END_HOLD_MS = 2000;
+const GLIDE_MS = 1100, STEP_HOLD_MS = 1500, START_HOLD_MS = 1500, END_HOLD_MS = 3500;
 const lerp = THREE.MathUtils.lerp;
 
 function applyMatrix(object, matrix) {
@@ -415,7 +415,7 @@ export async function mountCalibration(root) {
       current = to;
       showStep(targetIndex);
       transition = null;
-      if (playing) nextAt = t + holdTime(targetIndex, STEP_MS - GLIDE_MS);
+      if (playing) nextAt = t + holdTime(targetIndex);
     } else if (samples) {
       const x = fraction * (samples.length - 1);
       const i = Math.floor(x);
@@ -438,8 +438,8 @@ export async function mountCalibration(root) {
     dirtyPose = true;
   }
 
-  function holdTime(i, normal) {
-    return i === stream.methods[method].length - 1 ? END_HOLD_MS : normal;
+  function holdTime(i) {
+    return i === stream.methods[method].length - 1 ? END_HOLD_MS : STEP_HOLD_MS;
   }
 
   function jump(i, duration = 0, recorded = false, t = performance.now()) {
@@ -458,7 +458,7 @@ export async function mountCalibration(root) {
     if (!transition) {
       current = to;
       showStep(i);
-      if (playing) nextAt = t + holdTime(i, STEP_MS);
+      if (playing) nextAt = t + holdTime(i);
     }
     dirtyPose = true;
     requestFrame();
@@ -477,7 +477,7 @@ export async function mountCalibration(root) {
       transition.pausedAt = null;
     } else {
       if (index === stream.methods[method].length - 1) jump(0);
-      nextAt = performance.now() + 660;
+      nextAt = performance.now() + START_HOLD_MS;
     }
     setPlaying(true);
     requestFrame();
@@ -488,7 +488,7 @@ export async function mountCalibration(root) {
     setPlaying(false);
   }
 
-  function switchMethod(id, target = index) {
+  function switchMethod(id) {
     if (!stream.methods[id]) return;
     method = id;
     setPlaying(false);
@@ -506,7 +506,7 @@ export async function mountCalibration(root) {
     playButton.disabled = !max;
     ui('speed-wrap').hidden = !steps.some(s => s.path !== null);
     lastMeasurement = null;
-    jump(Math.min(target, max));
+    jump(0);
   }
 
   function disposeVisual(group) {
@@ -548,7 +548,7 @@ export async function mountCalibration(root) {
     matteZoom.clear();
     lastCloud = null;
     const preferred = method in data.methods ? method : (data.methods.heck ? 'heck' : Object.keys(data.methods)[0]);
-    switchMethod(preferred, 0);
+    switchMethod(preferred);
     controlView();
   }
 
@@ -632,7 +632,7 @@ export async function mountCalibration(root) {
     if (playing && !transition && t >= nextAt) {
       if (index + 1 === stream.methods[method].length) {
         jump(0, 0, false, t);
-        nextAt = t + 680;
+        nextAt = t + START_HOLD_MS;
       } else jump(index + 1, GLIDE_MS, true, t);
     }
     if (transition && transition.pausedAt === null) updatePose(t);
@@ -693,8 +693,10 @@ export async function mountCalibration(root) {
     if (e.key !== 'Tab' && e.key !== 'Shift') interact(e);
   });
   buttons.forEach(btn => btn.addEventListener('click', () => {
-    userPause();
+    // Each method replays from its first frame.
     switchMethod(btn.dataset.method);
+    autoplay = !reduceMotion.matches;
+    if (autoplay) beginPlaying();
   }));
   slider.addEventListener('input', () => {
     userPause();
@@ -797,6 +799,8 @@ export async function mountCalibration(root) {
         if (token !== placementToken) return;
         selectStream(data, entry);
         ui('loading').hidden = true;
+        autoplay = !reduceMotion.matches;
+        if (autoplay && inFrame) beginPlaying();
       } catch (error) {
         if (token !== placementToken) return;
         placementSelect.value = selected?.id ?? '';

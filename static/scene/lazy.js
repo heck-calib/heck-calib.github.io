@@ -3,6 +3,7 @@
   const section = document.querySelector('#calibration[data-stream]');
   if (!section) return;
   const module = new URL('./viewer.js', document.currentScript.src);
+  module.search = new URL(document.currentScript.src).search; // carry the ?v= cache version
   async function start() {
     try {
       await (await import(module)).mountCalibration(section);
