@@ -1,6 +1,6 @@
 {
   "_readme": "One entry per randomly sampled DROID episode. 'stock' shows the robot mask from DROID's shipped extrinsics (orange), 'heck' the mask from the HECK estimate (purple), on the same frame(s). Files can be .jpg/.png images or .mp4 videos (both of a pair the same type, size and length). Replace 'id' with the DROID episode id. 'sampling' says how episodes were drawn; it is not shown on the page.",
-  "sampling": "Episodes 1, 2, 5 and 6 were drawn uniformly at random (numpy default_rng seed 0) from the 13,213 DROID episodes whose raw recordings are on the lab server, one exterior camera each, with no filtering. Episodes 3 and 4 were chosen by hand from the views that the DROID-100 selection rejected because the robot rendered with the shipped calibration disagrees with the ZED depth (camera moved after calibration); they show HECK re-calibrating such a view. HECK ran with the paper configuration (8 frames, ICP polish); the frame shown is the middle frame of the episode.",
+  "sampling": "Episodes 1 and 2 were drawn uniformly at random (numpy default_rng seed 0) from the 13,213 DROID episodes whose raw recordings are on the lab server, one exterior camera each, with no filtering. Episodes 3 to 6 were chosen by hand from the views that the DROID-100 selection rejected because the robot rendered with the shipped calibration disagrees with the ZED depth (camera moved after calibration); they show HECK re-calibrating such a view. HECK ran with the paper configuration (8 frames, ICP polish); the frame shown is the middle frame of the episode.",
   "aspect": "16 / 9",
   "episodes": [
     {
@@ -15,23 +15,23 @@
     },
     {
       "id": "WEIRD+5a211037+2023-12-12-22h-32m-55s / exterior camera 1 / frame 389",
-      "stock": "static/images/droid_compare/ep03_stock.jpg",
-      "heck": "static/images/droid_compare/ep03_heck.jpg"
+      "stock": "static/images/droid_compare/ep03b_stock.jpg",
+      "heck": "static/images/droid_compare/ep03b_heck.jpg"
     },
     {
       "id": "REAL+75b7b0f9+2023-09-10-12h-04m-43s / exterior camera 2 / frame 80",
-      "stock": "static/images/droid_compare/ep04_stock.jpg",
-      "heck": "static/images/droid_compare/ep04_heck.jpg"
+      "stock": "static/images/droid_compare/ep04b_stock.jpg",
+      "heck": "static/images/droid_compare/ep04b_heck.jpg"
     },
     {
-      "id": "CLVR+13759f6e+2023-06-04-16h-24m-53s / exterior camera 2 / frame 215",
-      "stock": "static/images/droid_compare/ep05_stock.jpg",
-      "heck": "static/images/droid_compare/ep05_heck.jpg"
+      "id": "WEIRD+f1c42455+2024-01-12-01h-16m-31s / exterior camera 2 / frame 524",
+      "stock": "static/images/droid_compare/ep05b_stock.jpg",
+      "heck": "static/images/droid_compare/ep05b_heck.jpg"
     },
     {
-      "id": "REAL+4dbb5646+2023-07-25-14h-19m-28s / exterior camera 1 / frame 90",
-      "stock": "static/images/droid_compare/ep06_stock.jpg",
-      "heck": "static/images/droid_compare/ep06_heck.jpg"
+      "id": "TRI+52ca9b6a+2023-11-08-16h-08m-38s / exterior camera 1 / frame 211",
+      "stock": "static/images/droid_compare/ep06b_stock.jpg",
+      "heck": "static/images/droid_compare/ep06b_heck.jpg"
     }
   ]
 }
