@@ -12,12 +12,13 @@
   "ablation": {
     "source": "figures/plot_ablation_v5.py; AUC@10 cm (%) of the final estimate from 8 frames before ICP, mean of DROID-100 and RoboKeyGen.",
     "variants": [
-      {"name": "Rotation Grid", "value": 53.2, "error": null},
-      {"name": "Geometric Only", "value": 58.1, "error": null},
-      {"name": "Learned Only", "value": 52.1, "error": null},
-      {"name": "HECK (ours)", "value": 65.1, "error": null, "ours": true}
+      {"name": "Rotation Grid", "value": 53.2, "error": 0.9, "droid": 54.1, "robokeygen": 52.3},
+      {"name": "Geometric Only", "value": 58.1, "error": 4.3, "droid": 53.8, "robokeygen": 62.4},
+      {"name": "Learned Only", "value": 52.1, "error": 5.1, "droid": 47.0, "robokeygen": 57.2},
+      {"name": "HECK (ours)", "value": 65.1, "error": 5.0, "droid": 60.1, "robokeygen": 70.1, "ours": true}
     ],
-    "_todo_error": "COLLABORATOR TODO: the paper figure shows error bars; put their half-widths in 'error' (and say what they are in 'error_kind', e.g. 'std over seeds'). The chart draws them once they are set."
+    "error_kind": "half the spread between the two datasets (DROID-100 and RoboKeyGen), as in the paper figure; not a confidence interval",
+    "error_source": "figures/plot_ablation_v5.py: bar = mean of the two datasets, error bar = |DROID-100 - RoboKeyGen| / 2"
   },
   "scaling": {
     "source": "figures/plot_ablation_v5.py; AUC@10 cm (%) against the number of initial candidates.",

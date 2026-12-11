@@ -1,35 +1,35 @@
 {
   "_readme": "One entry per randomly sampled DROID episode. 'stock' shows the robot mask from DROID's shipped extrinsics (orange), 'heck' the mask from the HECK estimate (purple), on the same frame(s). Files can be .jpg/.png images or .mp4 videos (both of a pair the same type, size and length). Replace 'id' with the DROID episode id. 'sampling' says how episodes were drawn; it is not shown on the page.",
-  "sampling": "TODO: e.g. 6 episodes drawn uniformly from DROID-100 with numpy seed 0, no filtering",
+  "sampling": "6 episodes drawn uniformly at random (numpy default_rng seed 0, first 6 of a random permutation) from the 13,213 DROID episodes whose raw recordings are on the lab server (locally_available_improved.json); for each, one exterior camera chosen uniformly at random; no filtering on content or on how well HECK does. An episode was only skipped if its raw stereo MP4 or SVO file was missing (none were). HECK ran with the paper configuration (8 frames, ICP polish); the frame shown is the middle frame of the episode.",
   "aspect": "16 / 9",
   "episodes": [
     {
-      "id": "episode 1",
+      "id": "IRIS+85a5958f+2023-07-05-01h-08m-00s / exterior camera 1 / frame 173",
       "stock": "static/images/droid_compare/ep01_stock.jpg",
       "heck": "static/images/droid_compare/ep01_heck.jpg"
     },
     {
-      "id": "episode 2",
+      "id": "ILIAD+5e938e3b+2023-07-20-11h-42m-42s / exterior camera 1 / frame 130",
       "stock": "static/images/droid_compare/ep02_stock.jpg",
       "heck": "static/images/droid_compare/ep02_heck.jpg"
     },
     {
-      "id": "episode 3",
+      "id": "GuptaLab+553d1bd5+2023-04-30-15h-03m-17s / exterior camera 1 / frame 80",
       "stock": "static/images/droid_compare/ep03_stock.jpg",
       "heck": "static/images/droid_compare/ep03_heck.jpg"
     },
     {
-      "id": "episode 4",
+      "id": "TRI+938130c4+2023-08-09-11h-56m-10s / exterior camera 1 / frame 96",
       "stock": "static/images/droid_compare/ep04_stock.jpg",
       "heck": "static/images/droid_compare/ep04_heck.jpg"
     },
     {
-      "id": "episode 5",
+      "id": "CLVR+13759f6e+2023-06-04-16h-24m-53s / exterior camera 2 / frame 215",
       "stock": "static/images/droid_compare/ep05_stock.jpg",
       "heck": "static/images/droid_compare/ep05_heck.jpg"
     },
     {
-      "id": "episode 6",
+      "id": "REAL+4dbb5646+2023-07-25-14h-19m-28s / exterior camera 1 / frame 90",
       "stock": "static/images/droid_compare/ep06_stock.jpg",
       "heck": "static/images/droid_compare/ep06_heck.jpg"
     }
