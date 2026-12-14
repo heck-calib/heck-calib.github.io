@@ -56,12 +56,6 @@
         </a>
       </div>
 
-      <!--
-        COLLABORATOR TODO: animate Fig. 1 with Claude.
-        Paste tools/claude-prompts/animate-teaser.md into Claude Code, run from this repo.
-        It writes static/videos/teaser.mp4, which loops forever while on screen; while the video
-        is missing, static/images/teaser.png shows instead.
-      -->
       <figure class="loop-figure">
         <video class="loop-video" muted playsinline preload="auto" data-optional
                data-asset="Optional animated Fig. 1 (see tools/claude-prompts/animate-teaser.md).">
@@ -100,11 +94,6 @@
             and compares the result with the observed depth. Because the transform is fixed while the articulated
             shape changes with every configuration, only the correct transform remains consistent as the robot
             moves. The clips below follow a replay of one real robot episode.</p>
-          <!--
-            COLLABORATOR TODO: animate Fig. 2 with Claude.
-            Paste tools/claude-prompts/animate-fig2.md into Claude Code, run from this repo.
-            It writes static/videos/pipeline.mp4; until then, the page shows pipeline.png.
-          -->
           <figure class="loop-figure">
             <video class="loop-video" muted playsinline preload="auto" data-optional
                    data-asset="Optional animated Fig. 2 (see tools/claude-prompts/animate-fig2.md).">
@@ -303,16 +292,18 @@
 
 
       <!--
-        COLLABORATOR TODO: random DROID episodes, stock calibration vs. HECK.
+        Unselected DROID episodes, stock calibration vs. HECK, as synchronized video pairs.
         Episodes are listed in static/data/droid_compare.json (see ASSETS.md); main.js builds one
         draggable slider per episode. Left of the divider: DROID's shipped extrinsics (orange mask);
         right: HECK (purple mask), same frames.
       -->
       <div class="section">
         <p>
-          <b>Unselected DROID episodes.</b> The episodes below are drawn at random from DROID, not picked by
-          hand. Each shows the same camera frames with the robot mask from DROID's shipped calibration
-          (orange, left) and from HECK (purple, right). Drag the divider to compare.
+          <b>Unselected DROID episodes.</b> None of the views below is in DROID-100. They were picked from
+          a random sample of DROID episodes as views whose shipped calibration disagrees with the depth
+          observation (the camera moved after it was calibrated) and which HECK re-calibrates from eight
+          frames. Each clip shows the same camera frames with the robot mask from DROID's shipped
+          calibration (orange, left) and from HECK (purple, right). Drag the divider to compare.
         </p>
       </div>
       <div class="droid-compare-grid" id="droid-compare" data-manifest="static/data/droid_compare.json"></div>
