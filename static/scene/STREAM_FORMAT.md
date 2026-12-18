@@ -139,11 +139,13 @@ The JSON above gives the format only; the full nine-frame synthetic example is
 1. Write the placement's JSON under `static/scene/streams/` and put any
    binary point and JPEG files at their relative URLs. Supply the true
    reference pose in addition to estimates.
-2. Set `data-stream="static/scene/streams/<placement>.json"` on `#calibration`
-   in `index.html`. No Blender or JS changes are needed. The page shows one
-   placement, currently `real/pose_14.json`.
+2. Set `data-stream="../../static/scene/streams/<placement>.json"` on `#calibration`
+   in `tools/active_video/viewer.html` and render the page video with
+   [`tools/active_video`](../../tools/active_video/README.md). No Blender or JS
+   changes are needed. The page shows one placement, currently `real/pose_14.json`,
+   as a video; the project page no longer loads this viewer.
 
-Preview over HTTP(S); files load near the scene, not at page startup.
+Preview `viewer.html` over HTTP(S).
 
 [`tools/make_stream.py`](../../tools/make_stream.py) is an adaptable stdlib + NumPy
 writer. You can import `write_stream` and `write_points`, or run:

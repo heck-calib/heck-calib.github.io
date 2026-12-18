@@ -16,7 +16,7 @@ Paper figures are already exported into `static/images/` (`teaser.png`, `pipelin
 ### To do: redraw Figs. 1 and 2 with the Robotiq 2F-85
 
 The robots in Fig. 1 (`teaser.png`) and Fig. 2 (`pipeline.png`) have the Franka Hand. Our real robot
-has a Robotiq 2F-85, and the animations and interactive demo on this page already show it, so please
+has a Robotiq 2F-85, and the animations and the Active Configuration Selection video on this page already show it, so please
 re-render both figures to match:
 
 1. Re-render every robot in both figures with the FR3 + Robotiq 2F-85. The page's own model,
@@ -78,10 +78,11 @@ Other things still open in `index.html` (search for `TODO`):
 - the Acknowledgement section is commented out;
 - optional: add `poster="static/posters/<name>.jpg"` to videos so a frame shows before they load.
 
-## Interactive calibration playback
+## Active Configuration Selection video
 
-The interactive scene plays the recorded runs of one camera placement
-(placement 14). To show another, add its JSON, points and photos under
-`static/scene/streams/` and set `data-stream` on `#calibration`.
+The video replays the recorded runs of one camera placement (placement 14),
+rendered from the former interactive scene. To show another, add its JSON, points
+and photos under `static/scene/streams/` and re-render with
+[`tools/active_video`](tools/active_video/README.md).
 See [stream format and writer](static/scene/STREAM_FORMAT.md) and
 [scene asset credits](static/scene/CREDITS.md).

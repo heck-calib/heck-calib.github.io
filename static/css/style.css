@@ -622,3 +622,7 @@ figure { margin: 20px 0 44px; }
 .chart-tip-key.is-dotted { border-top-style: dotted; border-top-width: 3px; }
 .chart-narrow { margin-top: 36px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Footer credits for the robot and lab models shown in the Active Configuration Selection video. */
+.cal-credits { margin: .65em auto 0; line-height: 1.45; font-size: .79rem; color: #555; }
+.cal-credits a { color: #643c81; text-underline-offset: 2px; }
