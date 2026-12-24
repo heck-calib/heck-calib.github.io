@@ -198,11 +198,11 @@
       <div class="tagline" id="offline">Offline Calibration</div>
       <div class="section">
         <p>
-          We calibrate recorded views from three real-world settings that span stereo (DROID-100),
-          active-stereo (RoboKeyGen), and time-of-flight (In-House) depth sensors, all with the same
+          We calibrate recorded views from three real-world settings that span stereo (DROID-100 and
+          In-House), active-stereo, and time-of-flight (both RoboKeyGen) depth sensors, all with the same
           checkpoint trained only on synthetic depth. HECK achieves a median ADD below 2&nbsp;cm and the highest
-          AUC in all three settings. On cluttered, often truncated DROID-100 views, it brings 92 of 100 views
-          below 10&nbsp;cm, versus 70 for CtRNet-X, and raises AUC from 41.1% to 71.7%.
+          AUC in all three settings. On cluttered, often truncated DROID-100 views, it raises AUC from
+          41.1% for CtRNet-X to 71.7%.
         </p>
         <p>
           The table reports median ADD (cm) and AUC@10&nbsp;cm (%), the area under the accuracy-versus-threshold
@@ -260,17 +260,17 @@
 
 
       <!--
-        Unselected DROID episodes, stock calibration vs. HECK, as synchronized video pairs.
+        In-the-wild DROID calibration, stock calibration vs. HECK, as synchronized video pairs.
         Episodes are listed in static/data/droid_compare.json (see ASSETS.md); main.js builds one
         draggable slider per episode. Left of the divider: DROID's shipped extrinsics (orange mask);
         right: HECK (purple mask), same frames.
       -->
       <div class="section">
         <p>
-          <b>Unselected DROID episodes.</b> None of the views below is in DROID-100. They were picked from
+          <b>In-the-wild DROID calibration.</b> None of the views below is in DROID-100. They were picked from
           a random sample of DROID episodes as views whose shipped calibration disagrees with the depth
           observation (the camera moved after it was calibrated) and which HECK re-calibrates from eight
-          frames. Each clip shows the same camera frames with the robot mask from DROID's shipped
+          frames. The six examples were chosen by eye. Each clip shows the same camera frames with the robot mask from DROID's shipped
           calibration (orange, left) and from HECK (purple, right). Drag the divider to compare.
         </p>
       </div>
@@ -281,8 +281,8 @@
       <div class="section">
         <p>
           <b>Cross-configuration control.</b> Repeating the first frame eight times through the same update
-          procedure gives AUCs of 52.6% on DROID-100 and 46.5% on RoboKeyGen. Eight distinct configurations
-          reach 60.1% and 70.1%, respectively. With the same initial candidates and the same sequence of
+          procedure gives AUCs of 63.7% on DROID-100 and 64.3% on RoboKeyGen after ICP refinement. Eight
+          distinct configurations reach 71.7% and 84.9%, respectively. With the same initial candidates and the same sequence of
           refinement and scoring, the gain comes from the changing observed geometry.
         </p>
         <p>
