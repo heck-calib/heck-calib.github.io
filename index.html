@@ -287,9 +287,11 @@
         </p>
         <p>
           <b>Component ablation and test-time scaling.</b> Each variant replaces one component of HECK
-          (left, averaged over DROID-100 and RoboKeyGen, before ICP refinement). Both motion-based
-          initialization and complementary scoring contribute, and performance scales with the number of
-          initial candidates (right).
+          (left, averaged over DROID-100 and RoboKeyGen, after ICP refinement). HECK has the highest mean
+          AUC. Anchoring the candidates at the end effector instead of the moving region (Rotation Grid)
+          lowers the AUC on both datasets. Ranking by the learned score alone is on par with HECK on
+          RoboKeyGen (85.0% and 84.9%) but 5.0 points lower on DROID-100. Performance scales with the
+          number of initial candidates (right).
         </p>
       </div>
       <div class="chart-row">
@@ -329,7 +331,7 @@
         <a href="static/scene/CREDITS.md">Asset credits and licenses</a></p>
     </footer>
   </div>
-  <script src="static/js/charts.js?v=20261210221000"></script>
+  <script src="static/js/charts.js?v=20261227200000"></script>
   <script src="static/js/main.js?v=20261210180139"></script>
 </body>
 </html>

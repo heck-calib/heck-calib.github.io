@@ -30,12 +30,11 @@ re-render both figures to match:
    Do this before making the animated versions (`teaser.mp4`, `pipeline.mp4`) listed below.
 
 The analysis charts (median ADD over steps, ablation, number of candidates) are drawn natively
-from `static/data/charts.json`, with hover tooltips. Edit the numbers there. Two
-open items for the collaborator are marked `COLLABORATOR TODO` in that file:
-
-- the ablation bars need their error bars (`error`, plus what they are in `error_kind`);
-- the RoboKeyGen curve of the candidates plot is derived (2 x mean - DROID-100), not measured;
-  replace it with the measured values.
+from `static/data/charts.json`, with hover tooltips. Edit the numbers there. The ablation
+and candidates charts show the AUC after the final ICP refinement, as in the paper's Fig. 5;
+both datasets of the candidates plot are measured. One open item is marked `_note` in that
+file: on RoboKeyGen the 8- and 32-candidate values are both 28.8, to be confirmed with the
+run logs.
 
 Still missing:
 
