@@ -83,12 +83,12 @@
 
       <!-- ================= METHOD ================= -->
       <section id="method" aria-labelledby="method-title">
-        <h2 class="tagline" id="method-title">The Robot Is Its Own Calibration Target</h2>
+        <h2 class="tagline" id="method-title">Hand-Eye Calibration from Kinematics</h2>
         <div class="section">
-          <p>Given the measured joint configuration, HECK renders the robot model under candidate transforms
+          <p>Given the measured joint configuration, HECK predicts the robot depth under candidate transforms
             and compares the result with the observed depth. Because the transform is fixed while the articulated
             shape changes with every configuration, only the correct transform remains consistent as the robot
-            moves. The clips below follow a replay of one real robot episode.</p>
+            moves.</p>
           <figure class="loop-figure">
             <video class="loop-video" muted playsinline preload="auto" data-optional
                    data-asset="Optional animated Fig. 2 (see tools/claude-prompts/animate-fig2.md).">
@@ -101,10 +101,10 @@
           </figure>
 
           <section aria-labelledby="method-motion">
-            <h3 id="method-motion">1. Find the robot from motion</h3>
-            <p>Because the camera and background are fixed, HECK differences the depth images from the first
-              three frames to isolate the moving robot from the static background. It back-projects the center
-              of this motion region at its median valid depth to anchor the candidate search in 3D.</p>
+            <h3 id="method-motion">1. Detect robot motion</h3>
+            <p>Because the camera and background are fixed, HECK isolates the moving robot by comparing the first 
+              three depth frames. It then estimates the robot's 3D position from this region's center and median depth, 
+              providing a starting point for sampling candidate transforms.</p>
             <figure class="loop-figure">
               <video class="loop-video" autoplay muted playsinline loop preload="metadata"
                      poster="static/videos/method/motion.jpg?v=20261210211445"
@@ -117,11 +117,10 @@
 
           <section aria-labelledby="method-candidates">
             <h3 id="method-candidates">2. Generate candidate transforms</h3>
-            <p>Motion localizes the robot in translation but barely constrains its orientation. HECK samples
-              a viewing-direction and in-plane grid, aligning each candidate&rsquo;s robot-model centroid with
-              the back-projected center of the motion region. Each orientation is paired with two translations:
-              one that aligns the model with the box of the motion region and a copy perturbed by
-              5&nbsp;cm Gaussian noise.</p>
+            <p>Since motion detection only estimates the robot&rsquo;s approximate position, we sample candidate orientations 
+              from a grid of viewing-directions and in-plane rotations. Each orientation is then paired with two translations 
+              to produce the initial candidate transforms: one that centers the robot at the detected 3D point, and another 
+              perturbed by 5&nbsp;cm Gaussian noise.</p>
             <figure class="loop-figure">
               <video class="loop-video" autoplay muted playsinline loop preload="metadata"
                      poster="static/videos/method/candidates.jpg?v=20261210211445"
@@ -133,11 +132,10 @@
           </section>
 
           <section aria-labelledby="method-refine">
-            <h3 id="method-refine">3. Refine candidates on one frame</h3>
-            <p>For each candidate, HECK renders the robot model at the measured joint configuration, crops the
-              predicted and observed depth around the rendered robot, and back-projects both to point clouds.
-              A refiner trained entirely on synthetic depth predicts a correction and iterates by re-rendering
-              the corrected candidate; the top candidates advance to the next refinement step.</p>
+            <h3 id="method-refine">3. Refine candidates</h3>
+            <p>HECK iteratively refines each candidate transform by comparing the rendered robot depth to the observed depth. 
+              Both depth maps are converted into point clouds and passed to a simulation-trained network that predicts a correction 
+              for each candidate. The corrected candidates are then scored, and the top-k move on to the next step.</p>
             <figure class="loop-figure">
               <video class="loop-video" autoplay muted playsinline loop preload="metadata"
                      poster="static/videos/method/refine.jpg?v=20261210211445"
@@ -149,13 +147,10 @@
           </section>
 
           <section aria-labelledby="method-score">
-            <h3 id="method-score">4. Verify across configurations</h3>
-            <p>Each candidate is refined only on the frame that produced it and held fixed when scored on
-              other configurations, so that every score measures how well a single transform generalizes.
-              HECK normalizes each score type per frame so that frames contribute equally, takes the median
-              across frames, and converts each to a normalized rank; the fused score averages the two ranks.
-              The heatmaps show the robot&rsquo;s own Robotiq gripper; the scores come from the original run, whose
-              networks rendered the Franka hand used in training.</p>
+            <h3 id="method-score">4. Score candidates across configurations</h3>
+            <p>Once refined on the configuration that produced it, each candidate transform is held fixed and scored across the other 
+              configurations in the trajectory to measure how well it generalizes. For each candidate, HECK takes the median of a geometric 
+              and a learned metric across these configurations, then fuses the two into a final score to rank the candidates.</p>
             <figure class="loop-figure">
               <video class="loop-video" autoplay muted playsinline loop preload="metadata"
                      poster="static/videos/method/score.jpg?v=20261210204500"
@@ -168,19 +163,20 @@
         </div>
       </section>
 
-      <!-- ================= ACTIVE CONFIGURATION SELECTION ================= -->
-      <section id="calibration" class="calibration" aria-labelledby="calibration-title">
-        <h2 class="tagline" id="calibration-title">Active Configuration Selection</h2>
+      <!-- ================= INTERACTIVE CALIBRATION ================= -->
+      <section id="calibration" class="calibration" aria-labelledby="calibration-title"
+               data-stream="static/scene/streams/real/pose_14.json">
+        <h2 class="tagline" id="calibration-title">Online Calibration</h2>
         <div class="section">
-          <p>When live robot control is available, a learned policy selects configurations that resolve the
-            remaining ambiguity with fewer frames. We compare it with a scripted circular trajectory that uses
-            the same estimator (structured motion) and with a checkerboard routine, at 25 camera placements
-            and 8 steps each. Under the same budget, HECK brings 76% of placements below 2&nbsp;cm of error,
-            against 60% for structured motion and 40% for checkerboard.</p>
-          <p>In the video below, the three methods play together, one step at a time. The purple depth points
-            are placed at each method&rsquo;s current estimate: the closer they align with the robot, the lower the
-            ADD (Average Distance of model points between the estimated and reference transforms). This is one of
-            the 25 placements, where structured motion fails and the checkerboard takes longer to converge.</p>
+          <p>When live robot control is available, a learned policy selects the robot's next joint configuration at 
+            each step to capture informative views, reaching an accurate transform in fewer frames. We compare HECK 
+            against two baselines: our same estimator following a scripted circular trajectory (structured motion) and 
+            traditional checkerboard hand-eye calibration. Across 25 real-world camera placements with an 8-frame budget, 
+            HECK brings 76% of placements below 2&nbsp;cm error, compared to 60% for structured motion and 40% for checkerboard.</p>
+          <p>The video below compares all three methods across an 8-frame episode (one frame per configuration), starting from the 
+            same camera pose and joint configuration. The rendered point clouds show where each method&rsquo;s current best transform
+            places the robot, and the graph tracks ADD (the average distance between model points under the estimated and ground-truth 
+            transforms).</p>
         </div>
         <figure class="loop-figure">
           <video class="loop-video" autoplay muted playsinline loop preload="metadata"
@@ -198,17 +194,13 @@
       <div class="tagline" id="offline">Offline Calibration</div>
       <div class="section">
         <p>
-          We calibrate recorded views from three real-world settings that span stereo (DROID-100 and
-          In-House), active-stereo, and time-of-flight (both RoboKeyGen) depth sensors, all with the same
-          checkpoint trained only on synthetic depth. HECK achieves a median ADD below 2&nbsp;cm and the highest
-          AUC in all three settings. On cluttered, often truncated DROID-100 views, it raises AUC from
-          41.1% for CtRNet-X to 71.7%.
+          To evaluate offline calibration, we use recorded views from three real-world settings that span stereo (DROID-100), 
+          active-stereo (RoboKeyGen), and time-of-flight (In-House) depth sensors. HECK achieves a median ADD below 2&nbsp;cm and the highest 
+          AUC in all three settings. 
         </p>
         <p>
-          The table reports median ADD (cm) and AUC@10&nbsp;cm (%), the area under the accuracy-versus-threshold
-          curve up to 10&nbsp;cm; a missing output counts as a failure, and the paper reports two more DREAM
-          variants. In the videos below, the robot mask under the HECK estimate is drawn on every frame of the
-          camera stream.
+          Our metrics include median ADD (cm) and AUC@10&nbsp;cm (%), the area under the accuracy-versus-threshold curve up to 10&nbsp;cm. 
+          Missing outputs count as failures, and the robot mask represents HECK&rsquo;s best estimate at the current timestep. 
         </p>
       </div>
       <figure class="result-table-wrap result-table-wide">
@@ -267,11 +259,9 @@
       -->
       <div class="section">
         <p>
-          <b>In-the-wild DROID calibration.</b> None of the views below is in DROID-100. They were picked from
-          a random sample of DROID episodes as views whose shipped calibration disagrees with the depth
-          observation (the camera moved after it was calibrated) and which HECK re-calibrates from eight
-          frames. The six examples were chosen by eye. Each clip shows the same camera frames with the robot mask from DROID's shipped
-          calibration (orange, left) and from HECK (purple, right). Drag the divider to compare.
+          <b>In-the-wild DROID episodes.</b> The DROID episodes below highlight examples of inaccurate camera calibrations in prerecorded 
+          datasets. Using 8 frames from each video, HECK re-calibrates the camera offline; the segmentation masks show HECK&rsquo;s estimate 
+          (purple) alongside the original DROID calibration (orange). Drag the divider to compare.
         </p>
       </div>
       <div class="droid-compare-grid" id="droid-compare" data-manifest="static/data/droid_compare.json"></div>
@@ -280,18 +270,16 @@
       <div class="tagline" id="analysis">Ablation Studies</div>
       <div class="section">
         <p>
-          <b>Cross-configuration control.</b> Repeating the first frame eight times through the same update
-          procedure gives AUCs of 63.7% on DROID-100 and 64.3% on RoboKeyGen after ICP refinement. Eight
-          distinct configurations reach 71.7% and 84.9%, respectively. With the same initial candidates and the same sequence of
-          refinement and scoring, the gain comes from the changing observed geometry.
+          <b>Cross-configuration control.</b> Eight frames differ from one frame in two ways: showing the robot in new configurations and adding 
+          computation with each frame&rsquo;s corresponding round of refinement and scoring. To separate the two effects, we feed the first frame to 
+          HECK eight times, repeating the computations without adding any new configurations. This procedure gives AUCs of 63.7% on DROID-100 and 64.3% on 
+          RoboKeyGen after ICP refinement, while using eight distinct configurations achieves results of 71.7% and 84.9%, respectively. With the same initial 
+          candidates and the same sequence of refinement and scoring, the gain comes from the changing observed geometry.
         </p>
         <p>
-          <b>Component ablation and test-time scaling.</b> Each variant replaces one component of HECK
-          (left, averaged over DROID-100 and RoboKeyGen, after ICP refinement). HECK has the highest mean
-          AUC. Anchoring the candidates at the end effector instead of the moving region (Rotation Grid)
-          lowers the AUC on both datasets. Ranking by the learned score alone is on par with HECK on
-          RoboKeyGen (85.0% and 84.9%) but 5.0 points lower on DROID-100. Performance scales with the
-          number of initial candidates (right).
+          <b>Component ablation and test-time scaling.</b> Left: Ablating one component at a time (averaged over DROID-100 and RoboKeyGen, before 
+          ICP refinement) shows that both motion-based initialization and combining geometric and learned scores boost accuracy. Right: Performance scales with the 
+          number of initial candidates, increasing the chance that at least one starts within the refiner's range.
         </p>
       </div>
       <div class="chart-row">
