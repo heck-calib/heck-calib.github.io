@@ -301,16 +301,16 @@
       <div class="tagline" id="analysis">Ablation Studies</div>
       <div class="section">
         <p>
-          <b>Cross-configuration control.</b> Repeating the first frame eight times through the same update
-          procedure gives AUCs of 52.6% on DROID-100 and 46.5% on RoboKeyGen. Eight distinct configurations
-          reach 60.1% and 70.1%, respectively. With the same initial candidates and the same sequence of
-          refinement and scoring, the gain comes from the changing observed geometry.
+          <b>Cross-configuration control.</b> Using eight frames instead of one adds both new robot configurations and extra compute (one round of refinement 
+          and scoring per frame). To separate the two effects, we feed the first frame to HECK eight times, repeating the computation with no new 
+          configurations. This control yields 52.6% AUC on DROID-100 and 46.5% on RoboKeyGen, versus 60.1% and 70.1% with eight distinct configurations. Because 
+          repeating a single frame provides no new evidence to rule out wrong candidates, the gain comes from observing the robot across multiple configurations 
+          rather than extra compute.
         </p>
         <p>
-          <b>Component ablation and test-time scaling.</b> Each variant replaces one component of HECK
-          (left, averaged over DROID-100 and RoboKeyGen, before ICP refinement). Both motion-based
-          initialization and complementary scoring contribute, and performance scales with the number of
-          initial candidates (right).
+          <b>Component ablation and test-time scaling.</b> Left: Ablating one component at a time (averaged over DROID-100 and RoboKeyGen, before 
+          ICP refinement) shows that both motion-based initialization and combining geometric and learned scores boost accuracy. Right: Performance scales with the 
+          number of initial candidates, increasing the chance that at least one starts within the refiner's range.
         </p>
       </div>
       <div class="chart-row">
