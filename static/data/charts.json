@@ -1,5 +1,5 @@
 {
-  "_readme": "Data behind the native charts (static/js/charts.js). Copied from the paper's plot scripts on Overleaf: figures/plot_active_real.py and figures/plot_ablation_v5.py. Edit numbers here, not in the JS.",
+  "_readme": "Data behind the native charts (static/js/charts.js). The online curve is copied from the paper's plot script on Overleaf (figures/plot_active_real.py); the ablation and scaling numbers follow the paper's Fig. 5 and Sec. V-D, after the final ICP refinement. Edit numbers here, not in the JS.",
   "online_steps": {
     "source": "figures/plot_active_real.py; median ADD over 25 real-robot camera placements, a placement without an estimate counts as worst.",
     "steps": [1, 2, 3, 4, 5, 6, 7, 8],
@@ -10,23 +10,23 @@
     ]
   },
   "ablation": {
-    "source": "figures/plot_ablation_v5.py; AUC@10 cm (%) of the final estimate from 8 frames before ICP, mean of DROID-100 and RoboKeyGen.",
+    "source": "Paper Fig. 5 (left) and Sec. V-D; AUC@10 cm (%) of the final estimate from 8 frames after the final ICP refinement, mean of DROID-100 and RoboKeyGen. HECK uses the Table I numbers.",
     "variants": [
-      {"name": "Rotation Grid", "value": 53.2, "error": 0.9, "droid": 54.1, "robokeygen": 52.3},
-      {"name": "Geometric Only", "value": 58.1, "error": 4.3, "droid": 53.8, "robokeygen": 62.4},
-      {"name": "Learned Only", "value": 52.1, "error": 5.1, "droid": 47.0, "robokeygen": 57.2},
-      {"name": "HECK (ours)", "value": 65.1, "error": 5.0, "droid": 60.1, "robokeygen": 70.1, "ours": true}
+      {"name": "Rotation Grid", "value": 60.1, "error": 5.0, "droid": 65.1, "robokeygen": 55.1},
+      {"name": "Geometric Only", "value": 62.9, "error": 3.1, "droid": 59.8, "robokeygen": 65.9},
+      {"name": "Learned Only", "value": 75.9, "error": 9.2, "droid": 66.7, "robokeygen": 85.0},
+      {"name": "HECK (ours)", "value": 78.3, "error": 6.6, "droid": 71.7, "robokeygen": 84.9, "ours": true}
     ],
     "error_kind": "half the spread between the two datasets (DROID-100 and RoboKeyGen), as in the paper figure; not a confidence interval",
-    "error_source": "figures/plot_ablation_v5.py: bar = mean of the two datasets, error bar = |DROID-100 - RoboKeyGen| / 2"
+    "error_source": "bar = mean of the two datasets, error bar = |DROID-100 - RoboKeyGen| / 2"
   },
   "scaling": {
-    "source": "figures/plot_ablation_v5.py; AUC@10 cm (%) against the number of initial candidates.",
+    "source": "Paper Fig. 5 (right) and Sec. V-D; AUC@10 cm (%) after the final ICP refinement against the number of initial candidates. Both datasets are measured.",
     "candidates": [1, 8, 32, 128, 648],
     "series": [
-      {"key": "droid", "name": "DROID-100", "values": [16.4, 41.6, 53.7, 56.5, 60.1]},
-      {"key": "robokeygen", "name": "RoboKeyGen", "values": [0.0, 24.4, 24.7, 58.1, 70.1], "_note": "Not tabulated in the paper; derived as 2 x mean - DROID-100 in plot_ablation_v5.py. COLLABORATOR TODO: replace with the measured values."},
-      {"key": "mean", "name": "Mean", "values": [8.2, 33.0, 39.2, 57.3, 65.1]}
+      {"key": "droid", "name": "DROID-100", "values": [21.0, 51.6, 65.9, 67.1, 71.7]},
+      {"key": "robokeygen", "name": "RoboKeyGen", "values": [0.0, 28.8, 28.8, 65.5, 84.9], "_note": "The 8- and 32-candidate values are both 28.8 in the results table; confirm with the run logs."},
+      {"key": "mean", "name": "Mean", "values": [10.5, 40.2, 47.4, 66.3, 78.3]}
     ]
   }
 }

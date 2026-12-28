@@ -12,11 +12,6 @@
   <meta property="og:type" content="website">
   <meta property="og:image" content="static/images/teaser.png">
   <link rel="stylesheet" href="static/css/style.css?v=20261210205154">
-  <link rel="stylesheet" href="static/scene/scene.css?v=20261210205154">
-  <script type="importmap">
-    {"imports":{"three":"./static/scene/vendor/build/three.module.min.js"}}
-  </script>
-  <script defer src="static/scene/lazy.js?v=20261210205154"></script>
 </head>
 <body>
   <!--
@@ -183,40 +178,14 @@
             places the robot, and the graph tracks ADD (the average distance between model points under the estimated and ground-truth 
             transforms).</p>
         </div>
-        <div class="cal-panel" role="group" aria-label="Calibration playback">
-          <div class="cal-toolbar">
-            <div class="cal-methods" role="group" aria-label="Calibration method">
-              <button type="button" data-method="checkerboard" aria-pressed="false" disabled>Checkerboard</button>
-              <button type="button" data-method="structured" aria-pressed="false" disabled>Structured motion</button>
-              <button type="button" data-method="heck" aria-pressed="false" disabled>HECK</button>
-            </div>
-            <span class="cal-badge" data-cal="synthetic" hidden>Synthetic example data</span>
-          </div>
-          <div class="cal-stage" data-cal="stage">
-            <img class="cal-poster" data-cal="poster" src="static/scene/poster.webp?v=20261210205231" loading="lazy" decoding="async"
-                 alt="The robot model drawn over the recorded view from the fixed camera.">
-            <img class="cal-rgb" data-cal="rgb" alt="Recorded view from the fixed camera" hidden>
-            <p class="cal-loading" data-cal="loading" role="status">Loading interactive scene…</p>
-            <div class="cal-add" data-cal="add-panel" hidden>
-              <span data-cal="add-label" title="Mean displacement of the robot model under the estimated versus reference transform">ADD</span>
-              <strong data-cal="add">—</strong>
-            </div>
-          </div>
-          <div class="cal-controls">
-            <button type="button" data-cal="play" disabled>Play</button>
-            <div class="cal-scrub">
-              <label for="cal-step" data-cal="step-label">Step —</label>
-              <input id="cal-step" type="range" min="0" max="1" value="0" disabled>
-            </div>
-            <label class="cal-speed" data-cal="speed-wrap" hidden>Speed
-              <select data-cal="speed" aria-label="Playback speed">
-                <option value="0.5" selected>0.5×</option><option value="1">1×</option>
-                <option value="2">2×</option><option value="4">4×</option>
-              </select>
-            </label>
-          </div>
-        </div>
-        <noscript><p>Enable JavaScript to play the interactive scene.</p></noscript>
+        <figure class="loop-figure">
+          <video class="loop-video" autoplay muted playsinline loop preload="metadata"
+                 poster="static/videos/online/active_pose14.jpg?v=20261218155619"
+                 aria-label="Checkerboard, structured motion and HECK calibrating the same camera placement over 8 steps, with each method's depth points drawn at its current estimate and a chart of the ADD after each step."
+                 data-asset="Checkerboard, structured motion and HECK calibrating the same camera placement over 8 steps, with each method's depth points drawn at its current estimate and a chart of the ADD after each step.">
+            <source src="static/videos/online/active_pose14.mp4?v=20261218155619" type="video/mp4">
+          </video>
+        </figure>
       </section>
 
       <div class="chart chart-narrow" data-chart="online-steps"></div>
@@ -283,7 +252,7 @@
 
 
       <!--
-        Unselected DROID episodes, stock calibration vs. HECK, as synchronized video pairs.
+        In-the-wild DROID calibration, stock calibration vs. HECK, as synchronized video pairs.
         Episodes are listed in static/data/droid_compare.json (see ASSETS.md); main.js builds one
         draggable slider per episode. Left of the divider: DROID's shipped extrinsics (orange mask);
         right: HECK (purple mask), same frames.
@@ -301,11 +270,11 @@
       <div class="tagline" id="analysis">Ablation Studies</div>
       <div class="section">
         <p>
-          <b>Cross-configuration control.</b> Using eight frames instead of one adds both new robot configurations and extra compute (one round of refinement 
-          and scoring per frame). To separate the two effects, we feed the first frame to HECK eight times, repeating the computation with no new 
-          configurations. This control yields 52.6% AUC on DROID-100 and 46.5% on RoboKeyGen, versus 60.1% and 70.1% with eight distinct configurations. Because 
-          repeating a single frame provides no new evidence to rule out wrong candidates, the gain comes from observing the robot across multiple configurations 
-          rather than extra compute.
+          <b>Cross-configuration control.</b> Eight frames differ from one frame in two ways: showing the robot in new configurations and adding 
+          computation with each frame&rsquo;s corresponding round of refinement and scoring. To separate the two effects, we feed the first frame to 
+          HECK eight times, repeating the computations without adding any new configurations. This procedure gives AUCs of 63.7% on DROID-100 and 64.3% on 
+          RoboKeyGen after ICP refinement, while using eight distinct configurations achieves results of 71.7% and 84.9%, respectively. With the same initial 
+          candidates and the same sequence of refinement and scoring, the gain comes from the changing observed geometry.
         </p>
         <p>
           <b>Component ablation and test-time scaling.</b> Left: Ablating one component at a time (averaged over DROID-100 and RoboKeyGen, before 
@@ -350,7 +319,7 @@
         <a href="static/scene/CREDITS.md">Asset credits and licenses</a></p>
     </footer>
   </div>
-  <script src="static/js/charts.js?v=20261210221000"></script>
+  <script src="static/js/charts.js?v=20261227200000"></script>
   <script src="static/js/main.js?v=20261210180139"></script>
 </body>
 </html>

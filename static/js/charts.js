@@ -273,14 +273,14 @@
         barChart(container, {
           title: 'Component ablation',
           bars: d.variants, valueName: 'AUC@10 cm', unit: '%', format: (v) => v.toFixed(1),
-          yMin: 0, yMax: 80, yTicks: [0, 20, 40, 60, 80], yTickFormat: (v) => v + '%', yLabel: 'AUC@10 cm (%)',
+          yMin: 0, yMax: 100, yTicks: [0, 20, 40, 60, 80, 100], yTickFormat: (v) => v + '%', yLabel: 'AUC@10 cm (%)',
         });
       } else if (kind === 'scaling') {
         const d = data.scaling;
         lineChart(container, {
           title: 'Test-time scaling',
           xs: d.candidates, log: true, xName: 'Candidates', xFormat: (v) => String(v), xLabel: 'Initial candidates (log scale)',
-          yMin: 0, yMax: 80, yTicks: [0, 20, 40, 60, 80], yTickFormat: (v) => v + '%',
+          yMin: 0, yMax: 100, yTicks: [0, 20, 40, 60, 80, 100], yTickFormat: (v) => v + '%',
           yLabel: 'AUC@10 cm (%)', yFormat: (v) => v.toFixed(1), unit: '%', series: d.series,
         });
       }
