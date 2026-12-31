@@ -678,7 +678,7 @@ class Score:
 
     def heatmaps(self, x):
         im = canvas()
-        pill(im,(32,57),'Depth residual',40,PALE,VIOLET)
+        pill(im,(32,57),'Depth error',40,PALE,VIOLET)
         x0, xw, y0 = 708, 219, 57
         txt(im,(x0-22,y0),'0',32,INK,True,'rm')
         for k in range(xw):
